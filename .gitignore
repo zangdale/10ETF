@@ -28,3 +28,7 @@ etf_metrics.json
 
 # 菜单栏应用包
 10ETF.app/
+10ETF-rs.app/
+
+# Rust
+desktop/10ETF/target/

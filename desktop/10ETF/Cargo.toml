@@ -1,0 +1,33 @@
+[package]
+name = "ten_etf"
+version = "0.1.0"
+edition = "2024"
+description = "10ETF macOS/Linux tray + local data viewer (gpui / gpui-tray)"
+
+[[bin]]
+name = "10ETF"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit"] }
+gpui-tray = { version = "0.3", features = ["menu-state"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+open = "5"
+dirs = "6"
+parking_lot = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+gpui_platform = { git = "https://github.com/zed-industries/zed.git", rev = "8166e3d7b8b42d8aaf4d4dee7fcd25ab4ec65105", features = ["font-kit"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { git = "https://github.com/zed-industries/zed.git", rev = "8166e3d7b8b42d8aaf4d4dee7fcd25ab4ec65105", features = ["font-kit", "wayland", "x11"] }
+
+[patch.crates-io]
+gpui = { git = "https://github.com/zed-industries/zed.git", rev = "8166e3d7b8b42d8aaf4d4dee7fcd25ab4ec65105", version = "=0.2.2" }
