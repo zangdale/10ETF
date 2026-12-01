@@ -415,6 +415,7 @@
         @media (min-width: 720px) {
             .hist-grid { grid-template-columns: 1fr 1fr; }
         }
+        #total-value-grid.hist-grid { grid-template-columns: 1fr; }
         @media (min-width: 1100px) {
             #summary-grid.hist-grid,
             #range-grid.hist-grid { grid-template-columns: 1fr 1fr 1fr; }
@@ -725,7 +726,26 @@
                 <span class="panel-sub">纵轴为持仓数量</span>
             </div>
             <div id="hist-grid" class="hist-grid"></div>
-            <div class="panel-head" style="margin-top: 28px;">
+            <div class="panel-head" id="total-value-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">总 ETF 成本与市值</h2>
+                <span class="panel-sub">全部 ETF 持仓成本合计与市值</span>
+            </div>
+            <div id="total-value-grid" class="hist-grid">
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-total-value" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总 ETF 成本与市值</span>
+                        <span class="meta" id="meta-total-value">—</span>
+                    </div>
+                    <canvas id="chart-total-value"></canvas>
+                </div>
+            </div>
+            <div class="panel-head" id="value-head" style="margin-top: 28px;">
                 <span class="accent-line" aria-hidden="true"></span>
                 <h2 class="panel-title">分 ETF 成本与市值</h2>
                 <span class="panel-sub">同一张图上叠加持仓成本合计与市值</span>
@@ -1549,6 +1569,46 @@
 
             const dates = rangeDates;
 
+            const totalCosts = dates.map((d) => accountByDate[d]?.cost ?? 0);
+            const totalMvs = dates.map((d) => accountByDate[d]?.mv ?? 0);
+            const lastTotalCost = lastFinite(totalCosts);
+            const lastTotalMv = lastFinite(totalMvs);
+            const totalMeta = document.getElementById('meta-total-value');
+            if (totalMeta) {
+                totalMeta.textContent = dates.length
+                    ? `市值 ${yen(lastTotalMv)} · 成本 ${yen(lastTotalCost)}`
+                    : '—';
+            }
+            drawChart('chart-total-value', dates, [
+                { label: '持仓成本', values: totalCosts, color: 'rgba(201, 168, 76, 0.95)', dash: [5, 4], fill: false },
+                {
+                    label: '市值',
+                    values: totalMvs,
+                    color: 'rgba(59, 138, 138, 0.95)',
+                    fill: false,
+                    originFillVs: {
+                        compareIndex: 0,
+                        above: 'rgba(59, 138, 138, 0.16)',
+                        below: 'rgba(244, 67, 54, 0.22)'
+                    }
+                }
+            ], {
+                tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
+                tooltipAfter: (items) => {
+                    const byLabel = {};
+                    for (const it of items) {
+                        byLabel[it.dataset.label] = it.parsed.y;
+                    }
+                    const cost = byLabel['持仓成本'];
+                    const mv = byLabel['市值'];
+                    if (!Number.isFinite(cost) || !Number.isFinite(mv)) return '浮动盈亏 —';
+                    const pnl = mv - cost;
+                    const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
+                    return '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
+                },
+                tick: yenTick
+            });
+
             ETF_CODES.forEach((code, i) => {
                 const map = seriesByCode[code] || {};
                 const values = dates.map((d) => (d in map ? map[d] : 0));
@@ -1696,10 +1756,16 @@
             toEl.addEventListener('change', onCustom);
 
             const holdMeta = await loadHoldMeta();
+            const totalHead = document.getElementById('total-value-head');
+            const totalGrid = document.getElementById('total-value-grid');
+            const valueHead = document.getElementById('value-head');
             if (!holdMeta.codes.length) {
                 document.getElementById('hist-empty').hidden = false;
                 document.getElementById('hist-empty').textContent = '暂无 etf_hold.json，请先执行 make hold。';
                 document.getElementById('summary-grid').hidden = true;
+                if (totalHead) totalHead.hidden = true;
+                if (totalGrid) totalGrid.hidden = true;
+                if (valueHead) valueHead.hidden = true;
                 document.getElementById('nav-days').textContent = '0';
                 return;
             }
@@ -1728,6 +1794,9 @@
                 if (rangeHead) rangeHead.hidden = true;
                 if (calHead) calHead.hidden = true;
                 if (cal) cal.hidden = true;
+                if (totalHead) totalHead.hidden = true;
+                if (totalGrid) totalGrid.hidden = true;
+                if (valueHead) valueHead.hidden = true;
                 document.getElementById('nav-days').textContent = '0';
                 return;
             }
@@ -1752,11 +1821,14 @@
                 allDates.push(day);
                 const items = Array.isArray(row.data.items) ? row.data.items : [];
                 const costSum = items.reduce((s, it) => s + (Number(it.cost_value) || 0), 0);
+                const mvSum = items.reduce((s, it) => s + (Number(it.market_value) || 0), 0);
                 const pnl = Number(row.data.float_profit);
                 accountByDate[day] = {
                     total: Number(row.data.total),
                     pnl,
-                    pnlPct: costSum > 0 && Number.isFinite(pnl) ? (pnl / costSum) * 100 : NaN
+                    pnlPct: costSum > 0 && Number.isFinite(pnl) ? (pnl / costSum) * 100 : NaN,
+                    cost: costSum,
+                    mv: mvSum
                 };
                 for (const it of items) {
                     const code = String(it.code || '').trim();

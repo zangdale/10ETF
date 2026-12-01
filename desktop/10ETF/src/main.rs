@@ -1,0 +1,250 @@
+//! 10ETF tray + native GPUI pages.
+
+mod backtest;
+mod chart;
+mod config;
+mod data;
+mod hold;
+mod icon;
+mod quotes;
+mod ui;
+
+use gpui::{Action, App, Global, MenuItem, NoAction, QuitMode, actions};
+use gpui_tray::Tray;
+
+use crate::quotes::{AppState, QuoteRow, start_polling};
+use crate::ui::{PageKind, open_app_window};
+
+actions!(ten_etf, [RefreshQuotes, OpenApp, Quit]);
+
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = ten_etf, no_json)]
+struct OpenQuote {
+    idx: usize,
+}
+
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = ten_etf, no_json)]
+struct OpenIndex {
+    idx: usize,
+}
+
+struct TrayHandle(Tray);
+impl Global for TrayHandle {}
+
+const ROW_MARK: &str = "\u{200b}";
+
+fn install_menu_colors() {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        unsafe extern "C" {
+            fn installMenuTitleColor();
+        }
+        installMenuTitleColor();
+    }
+}
+
+fn main() {
+    install_menu_colors();
+    gpui_platform::application()
+        .with_quit_mode(QuitMode::Explicit)
+        .run(|cx: &mut App| {
+            if let Err(err) = setup(cx) {
+                eprintln!("启动失败: {err:#}");
+                cx.quit();
+            }
+        });
+}
+
+fn setup(cx: &mut App) -> anyhow::Result<()> {
+    cx.set_quit_mode(QuitMode::Explicit);
+    ui::install_dock_icon();
+    // 只有窗口开着才出现在程序坞；关掉窗口后回到菜单栏应用。
+    std::mem::forget(cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            ui::set_dock_visible(false);
+        }
+    }));
+    ui::set_dock_visible(false);
+    let config = config::AppConfig::load();
+    let state = start_polling(config);
+    cx.set_global(state);
+
+    cx.on_action(on_refresh)
+        .on_action(on_open_app)
+        .on_action(on_quit)
+        .on_action(on_open_quote)
+        .on_action(on_open_index);
+
+    let tray = Tray::builder()
+        .icon(icon::tray_icon()?)
+        .tooltip("10ETF 今日涨幅")
+        .menu(build_menu)
+        .build(cx)?;
+    cx.set_global(TrayHandle(tray));
+
+    // 定时刷新菜单
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(15))
+                .await;
+            let _ = cx.update(|cx| {
+                let tip = cx.try_global::<AppState>().map(|s| s.tooltip());
+                let tray = cx.try_global::<TrayHandle>().map(|t| t.0.clone());
+                if let (Some(tip), Some(tray)) = (tip, tray) {
+                    let _ = tray.set_tooltip(Some(tip), cx);
+                    let _ = tray.refresh_menu(cx);
+                }
+            });
+        }
+    })
+    .detach();
+
+    // 首轮行情写入后再刷菜单
+    cx.spawn(async move |cx| {
+        for delay_ms in [500_u64, 1500, 3000, 6000] {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(delay_ms))
+                .await;
+            let _ = cx.update(|cx| {
+                let tip = cx.try_global::<AppState>().map(|s| s.tooltip());
+                let tray = cx.try_global::<TrayHandle>().map(|t| t.0.clone());
+                if let Some(tray) = tray {
+                    let _ = tray.refresh_menu(cx);
+                    if let Some(tip) = tip {
+                        let _ = tray.set_tooltip(Some(tip), cx);
+                    }
+                }
+            });
+        }
+    })
+    .detach();
+
+    println!("10ETF 已在菜单栏，点击图标查看今日涨幅");
+    Ok(())
+}
+
+fn build_menu(cx: &mut App) -> Vec<MenuItem> {
+    let state = cx.global::<AppState>();
+    let quotes = state.quotes();
+    let indices = state.indices();
+    let status = state.status_line();
+
+    let mut items = Vec::new();
+    items.push(MenuItem::action("打开主页面", OpenApp));
+    items.push(MenuItem::separator());
+    items.push(MenuItem::action("今日涨幅", NoAction).disabled(true));
+
+    if quotes.is_empty() {
+        let title = if status.is_empty() {
+            "正在获取行情…".to_string()
+        } else {
+            status.clone()
+        };
+        items.push(MenuItem::action(title, NoAction).disabled(true));
+    } else {
+        for (i, q) in quotes.iter().enumerate().take(16) {
+            items.push(MenuItem::action(
+                row_title(i + 1, q),
+                OpenQuote { idx: i },
+            ));
+        }
+    }
+
+    items.push(MenuItem::separator());
+    let mut index_items = Vec::new();
+    if indices.is_empty() {
+        index_items.push(MenuItem::action("…", NoAction).disabled(true));
+    } else {
+        for (i, q) in indices.iter().enumerate().take(14) {
+            index_items.push(MenuItem::action(
+                format!(
+                    "{ROW_MARK}{}{ROW_MARK}{}\t{}",
+                    quotes::xueqiu_symbol_url(&q.code),
+                    q.name,
+                    format_pct_or_dash(q.pct)
+                ),
+                OpenIndex { idx: i },
+            ));
+        }
+    }
+    items.push(MenuItem::submenu(gpui::Menu::new("大盘").items(index_items)));
+    items.push(MenuItem::separator());
+
+    let status_title = if status.is_empty() {
+        "正在获取行情…".to_string()
+    } else {
+        status
+    };
+    items.push(MenuItem::action(status_title, NoAction).disabled(true));
+    items.push(MenuItem::action("刷新", RefreshQuotes));
+    items.push(MenuItem::action("退出", Quit));
+    items
+}
+
+fn row_title(rank: usize, q: &QuoteRow) -> String {
+    // 两处 \t 由 menu_color.m 的制表位分别居中 / 右对齐。
+    // 链接夹在两个零宽字符之间，只用于点击跳转，不显示。
+    format!(
+        "{ROW_MARK}{}{ROW_MARK}{rank:>2}  {}\t{} {}\t{}",
+        quotes::xueqiu_url(&q.code),
+        q.name,
+        format_pct_field(q.premium),
+        format_k(q.kdj_k),
+        format_pct_field(q.pct)
+    )
+}
+
+fn format_pct_or_dash(v: Option<f64>) -> String {
+    format_pct_field(v)
+}
+
+fn format_pct_field(v: Option<f64>) -> String {
+    match v {
+        Some(v) => {
+            let r = (v * 100.0).round() / 100.0;
+            if r == 0.0 {
+                "0.00%".into()
+            } else {
+                format!("{r:+.2}%")
+            }
+        }
+        None => "—".into(),
+    }
+}
+
+fn format_k(v: Option<f64>) -> String {
+    match v {
+        Some(v) => format!("K{:.1}", (v * 10.0).round() / 10.0),
+        None => "K—".into(),
+    }
+}
+
+fn on_refresh(_: &RefreshQuotes, cx: &mut App) {
+    if let Some(state) = cx.try_global::<AppState>() {
+        state.refresh.request();
+    }
+    if let Some(tray) = cx.try_global::<TrayHandle>().map(|t| t.0.clone()) {
+        let _ = tray.refresh_menu(cx);
+    }
+}
+
+fn on_open_app(_: &OpenApp, cx: &mut App) {
+    open_page(cx, PageKind::Holdings);
+}
+
+fn open_page(cx: &mut App, page: PageKind) {
+    open_app_window(cx, page);
+}
+
+fn on_quit(_: &Quit, cx: &mut App) {
+    if let Some(handle) = cx.try_global::<TrayHandle>().map(|t| t.0.clone()) {
+        let _ = handle.close(cx);
+    }
+    cx.quit();
+}
+
+fn on_open_quote(_: &OpenQuote, _: &mut App) {}
+
+fn on_open_index(_: &OpenIndex, _: &mut App) {}

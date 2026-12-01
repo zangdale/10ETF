@@ -65,6 +65,15 @@ make tray-build
 
 生成项目根目录的 `10ETF.app`。构建时会把当时的 `kline/info.json` 放进应用包。
 
+Rust / gpui 版本（菜单栏 + 原生持仓/历史/K线/回测/设置窗口，直接读本地 JSON）：
+
+```bash
+make tray-rust
+# 打包：make tray-rust-build  → 10ETF-rs.app
+```
+
+详见 `desktop/10ETF/README.md`。
+
 ## 部署
 
 GitHub Actions 将根目录 `*.html`、`etf_hold.json`、`etf_hold/` 与 `kline/` 复制到 `dist/` 后部署 Cloudflare Pages（项目名示例：`10etf`）。

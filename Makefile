@@ -1,4 +1,4 @@
-.PHONY: hold kline serve tray tray-build
+.PHONY: hold kline serve tray tray-build tray-rust tray-rust-build
 
 PORT ?= 8080
 
@@ -72,3 +72,43 @@ tray-build:
 	iconutil -c icns "$$iconset" -o 10ETF.app/Contents/Resources/10ETF.icns
 	codesign --force --sign - 10ETF.app
 	@echo "已生成 10ETF.app"
+
+# Rust / gpui 菜单栏与原生页面（直接读本地 JSON）
+tray-rust:
+	cd desktop/10ETF && cargo run
+
+# 打包 Rust 版为 10ETF-rs.app（仅 macOS，不显示在程序坞）
+tray-rust-build:
+	@if [ "$$(uname)" != "Darwin" ]; then \
+		echo "tray-rust-build 仅支持 macOS"; \
+		exit 1; \
+	fi
+	rm -rf 10ETF-rs.app
+	mkdir -p 10ETF-rs.app/Contents/MacOS 10ETF-rs.app/Contents/Resources/kline
+	cd desktop/10ETF && cargo build --release
+	cp desktop/10ETF/target/release/10ETF 10ETF-rs.app/Contents/MacOS/10ETF
+	cp desktop/tray/Info.plist 10ETF-rs.app/Contents/Info.plist
+	/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.zangdale.10etf.rs" 10ETF-rs.app/Contents/Info.plist 2>/dev/null || true
+	cp kline/info.json 10ETF-rs.app/Contents/Resources/kline/info.json
+	@set -e; \
+	tmp=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	icon_src="desktop/10ETF/logo.png"; \
+	if [ ! -f "$$icon_src" ]; then \
+		(cd desktop/tray && go run appicon.go "../10ETF/logo.png"); \
+	fi; \
+	iconset="$$tmp/10ETF.iconset"; \
+	mkdir -p "$$iconset"; \
+	sips -z 16 16 "$$icon_src" --out "$$iconset/icon_16x16.png" >/dev/null; \
+	sips -z 32 32 "$$icon_src" --out "$$iconset/icon_16x16@2x.png" >/dev/null; \
+	sips -z 32 32 "$$icon_src" --out "$$iconset/icon_32x32.png" >/dev/null; \
+	sips -z 64 64 "$$icon_src" --out "$$iconset/icon_32x32@2x.png" >/dev/null; \
+	sips -z 128 128 "$$icon_src" --out "$$iconset/icon_128x128.png" >/dev/null; \
+	sips -z 256 256 "$$icon_src" --out "$$iconset/icon_128x128@2x.png" >/dev/null; \
+	sips -z 256 256 "$$icon_src" --out "$$iconset/icon_256x256.png" >/dev/null; \
+	sips -z 512 512 "$$icon_src" --out "$$iconset/icon_256x256@2x.png" >/dev/null; \
+	sips -z 512 512 "$$icon_src" --out "$$iconset/icon_512x512.png" >/dev/null; \
+	sips -z 1024 1024 "$$icon_src" --out "$$iconset/icon_512x512@2x.png" >/dev/null; \
+	iconutil -c icns "$$iconset" -o 10ETF-rs.app/Contents/Resources/10ETF.icns
+	codesign --force --sign - 10ETF-rs.app
+	@echo "已生成 10ETF-rs.app"
