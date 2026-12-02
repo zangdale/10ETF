@@ -1,17 +1,14 @@
 # 10ETF（Rust / gpui）
 
-菜单栏与页面都在 GPUI 里完成。页面直接读本地 JSON，不启动 HTTP 服务，也不打开 HTML。
+菜单栏是 GPUI 原生界面。持仓、历史、K 线、回测和设置用系统 WebView 打开程序内的 HTML（`src/html/`），不读取仓库里的网页。设置页写入 `etf_hold` 与 `kline` 路径。持仓页读取 `etf_hold.json`，今日涨跌来自行情轮询。
 
 ## 功能
 
 - 菜单栏今日涨幅、溢价、KDJ、大盘、雪球跳转
 - 托盘图标与 Go 版一致
 - 窗口页面：
-  - 持仓：`etf_hold.json` 汇总与明细
-  - 历史：`etf_hold/*.json` 市值 / 总资产曲线
-  - K 线：`kline/yyyy/code.json` 收盘曲线与近期日 K
-  - 回测：按 info.json 全组合，每月或每周每只 1000 定投
-  - 设置：配置 etf_hold 目录与 kline 目录
+  - 持仓 / 历史 / K 线 / 回测 / 设置：WebView 加载程序内的 HTML
+- UDS 服务：`~/Library/Application Support/10ETF/http.sock`，只映射上述两个数据目录
 
 ## 运行
 

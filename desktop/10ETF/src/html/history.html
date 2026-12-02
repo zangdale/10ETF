@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="10etf-desktop" content="history">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0e17">
+    <meta name="color-scheme" content="dark light">
+    <title>10ETF 历史持仓</title>
+    <script src="chart.js" defer></script>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2234;
+            --border: #1e2d45;
+            --gold: #c9a84c;
+            --gold-dim: rgba(201, 168, 76, 0.15);
+            --teal: #3b8a8a;
+            --text-primary: #e8edf5;
+            --text-secondary: #8896ab;
+            --text-dim: #5a6678;
+            --overlay-nav-bg: rgba(10, 14, 23, 0.85);
+            --overlay-grid: rgba(59, 138, 138, 0.03);
+            --dialog-backdrop: rgba(10, 14, 23, 0.72);
+            --chart-muted: #8896ab;
+            --chart-grid: rgba(30, 45, 69, 0.9);
+            --theme-btn-bg: #2a3448;
+            --theme-btn-fg: #e8edf5;
+            --radius-2xl: 12px;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+            --container-max: 1200px;
+            --container-pad: 24px;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+        }
+        html[data-theme="light"] {
+            --bg-primary: #f5f7fa;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border: #d8dee8;
+            --gold: #b8922e;
+            --gold-dim: rgba(184, 146, 46, 0.14);
+            --text-primary: #1a2332;
+            --text-secondary: #5a6678;
+            --text-dim: #8a94a3;
+            --overlay-nav-bg: rgba(245, 247, 250, 0.9);
+            --overlay-grid: rgba(59, 138, 138, 0.07);
+            --dialog-backdrop: rgba(26, 35, 50, 0.38);
+            --chart-muted: #5a6678;
+            --chart-grid: rgba(200, 208, 220, 0.95);
+            --theme-btn-bg: #e8ecf2;
+            --theme-btn-fg: #1a2332;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { font-size: 15px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            padding-bottom: max(16px, var(--safe-bottom));
+            padding-left: var(--safe-left);
+            padding-right: var(--safe-right);
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(var(--overlay-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--overlay-grid) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 0;
+        }
+        .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+        .container {
+            max-width: var(--container-max);
+            margin: 0 auto;
+            padding: 28px var(--container-pad) 40px;
+            position: relative;
+            z-index: 1;
+        }
+        .site-footer {
+            max-width: var(--container-max);
+            margin: 0 auto;
+            padding: 8px var(--container-pad) max(32px, calc(var(--safe-bottom) + 24px));
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 28px;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+            border-top: 1px solid var(--border);
+        }
+        .site-footer a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.82rem;
+        }
+        .site-footer a:hover { color: var(--gold); }
+        .jump-dialog {
+            position: fixed;
+            inset: 0;
+            margin: auto;
+            height: fit-content;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 22px 22px 16px;
+            width: min(360px, calc(100vw - 32px));
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+        }
+        .jump-dialog::backdrop { background: var(--dialog-backdrop); }
+        .jump-dialog h3 {
+            margin: 0 0 4px;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+        .jump-dialog .jump-sub {
+            margin: 0 0 16px;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+        .jump-dialog-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .jump-dialog-actions a {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+        }
+        .jump-dialog-actions a:hover {
+            color: var(--gold);
+            border-color: var(--gold);
+            background: var(--gold-dim);
+        }
+        .jump-dialog-cancel {
+            margin-top: 12px;
+            width: 100%;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font: inherit;
+            font-size: 0.82rem;
+            cursor: pointer;
+            padding: 8px;
+        }
+        .jump-dialog-cancel:hover { color: var(--text-secondary); }
+        .jump-dialog.gate-dialog {
+            width: 100vw;
+            max-width: none;
+            height: 100dvh;
+            max-height: none;
+            margin: 0;
+            padding: 16px;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            inset: 0;
+        }
+        .jump-dialog.gate-dialog[open] {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gate-panel {
+            width: min(420px, calc(100vw - 32px));
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 22px 22px 16px;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+        }
+        .gate-dialog ol {
+            list-style: none;
+            margin: 12px 0 18px;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .gate-dialog li {
+            display: grid;
+            grid-template-columns: 1.6rem 1fr;
+            gap: 8px 10px;
+            align-items: start;
+        }
+        .gate-dialog .gate-num {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--gold);
+            line-height: 1.4;
+        }
+        .gate-dialog .gate-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.4;
+        }
+        .gate-dialog .gate-desc {
+            grid-column: 2;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+        .gate-dialog-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .gate-dialog-actions button {
+            flex: 1;
+            font: inherit;
+            font-size: 0.9rem;
+            padding: 10px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .gate-ok {
+            border: 1px solid rgba(201, 168, 76, 0.45);
+            background: var(--gold-dim);
+            color: var(--gold);
+        }
+        .gate-ok:hover { border-color: var(--gold); }
+        .gate-no {
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+        }
+        .gate-no:hover { color: var(--text-primary); }
+        html.gate-locked body > *:not(#gateDialog) { visibility: hidden; }
+        .panel { margin-bottom: 32px; }
+        .panel-head {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            margin-bottom: 16px;
+        }
+        .panel-head .accent-line {
+            width: 48px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--gold), transparent);
+            align-self: center;
+        }
+        .panel-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            margin: 0;
+        }
+        .panel-sub { font-size: 0.78rem; color: var(--text-dim); }
+        .calendar-graph {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            padding: 16px 18px 12px;
+        }
+        .calendar-graph-scroll { overflow-x: auto; }
+        .calendar-graph svg { display: block; touch-action: manipulation; }
+        .calendar-graph rect[data-date] { cursor: pointer; }
+        .calendar-graph rect.cal-active {
+            stroke: var(--text-primary);
+            stroke-width: 1.5px;
+        }
+        .calendar-graph .cal-label { fill: var(--text-dim); font-size: 10px; font-family: var(--font-sans); }
+        .calendar-graph .cal-empty { fill: var(--border); }
+        .calendar-graph .cal-zero { fill: var(--text-dim); opacity: 0.55; }
+        .calendar-graph .cal-up-1 { fill: rgba(244, 67, 54, 0.32); }
+        .calendar-graph .cal-up-2 { fill: rgba(244, 67, 54, 0.5); }
+        .calendar-graph .cal-up-3 { fill: rgba(244, 67, 54, 0.7); }
+        .calendar-graph .cal-up-4 { fill: rgba(244, 67, 54, 0.92); }
+        .calendar-graph .cal-down-1 { fill: rgba(59, 138, 138, 0.32); }
+        .calendar-graph .cal-down-2 { fill: rgba(59, 138, 138, 0.52); }
+        .calendar-graph .cal-down-3 { fill: rgba(59, 138, 138, 0.74); }
+        .calendar-graph .cal-down-4 { fill: rgba(59, 138, 138, 0.96); }
+        .calendar-graph-legend i.cal-empty { background: var(--border); }
+        .calendar-graph-legend i.cal-down-1 { background: rgba(59, 138, 138, 0.32); }
+        .calendar-graph-legend i.cal-down-2 { background: rgba(59, 138, 138, 0.52); }
+        .calendar-graph-legend i.cal-down-3 { background: rgba(59, 138, 138, 0.74); }
+        .calendar-graph-legend i.cal-down-4 { background: rgba(59, 138, 138, 0.96); }
+        .calendar-graph-legend i.cal-up-1 { background: rgba(244, 67, 54, 0.32); }
+        .calendar-graph-legend i.cal-up-2 { background: rgba(244, 67, 54, 0.5); }
+        .calendar-graph-legend i.cal-up-3 { background: rgba(244, 67, 54, 0.7); }
+        .calendar-graph-legend i.cal-up-4 { background: rgba(244, 67, 54, 0.92); }
+        .calendar-graph rect { rx: 2; ry: 2; }
+        .calendar-graph-foot {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-top: 12px;
+        }
+        .calendar-graph-meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+        }
+        .calendar-graph-legend {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: auto;
+            font-size: 0.72rem;
+            color: var(--text-dim);
+        }
+        .calendar-graph-legend i {
+            width: 11px;
+            height: 11px;
+            border-radius: 2px;
+            display: block;
+        }
+        .calendar-graph-tip {
+            position: fixed;
+            z-index: 80;
+            pointer-events: none;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.78rem;
+            line-height: 1.55;
+            font-family: var(--font-mono);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        }
+        .calendar-graph-tip[hidden] { display: none; }
+        .range-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 14px;
+            margin-bottom: 18px;
+        }
+        .range-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            font: inherit;
+            font-size: 0.78rem;
+        }
+        .range-btn:hover { color: var(--gold); }
+        .range-btn.active {
+            color: var(--gold);
+            border-color: rgba(201, 168, 76, 0.45);
+            background: var(--gold-dim);
+        }
+        .range-dates {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            font-size: 0.78rem;
+        }
+        .range-dates input[type="date"] {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color-scheme: inherit;
+        }
+        .hist-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px;
+        }
+        @media (min-width: 720px) {
+            .hist-grid { grid-template-columns: 1fr 1fr; }
+        }
+        #total-value-grid.hist-grid { grid-template-columns: 1fr; }
+        @media (min-width: 1100px) {
+            #summary-grid.hist-grid,
+            #range-grid.hist-grid { grid-template-columns: 1fr 1fr 1fr; }
+            #hist-grid.hist-grid { grid-template-columns: 1fr 1fr; }
+        }
+        .chart-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            padding: 16px 14px 10px;
+            position: relative;
+        }
+        .chart-fs-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 2;
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 0;
+        }
+        .chart-fs-btn:hover { color: var(--gold); background: var(--gold-dim); }
+        .chart-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 6px;
+            padding: 0 36px 0 4px;
+        }
+        .chart-head a,
+        .chart-head .title,
+        .chart-head .etf-jump {
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+        .chart-head a:hover,
+        .chart-head .etf-jump:hover { color: var(--gold); }
+        .chart-head .meta {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-align: right;
+            max-width: 62%;
+        }
+        .chart-fs-dialog {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            max-width: none;
+            max-height: none;
+            margin: 0;
+            border: none;
+            padding: 12px 16px 16px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        .chart-fs-dialog::backdrop { background: var(--dialog-backdrop); }
+        .chart-fs-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+            min-height: 36px;
+        }
+        .chart-fs-bar .title {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+        .chart-fs-bar .meta {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-left: auto;
+        }
+        .chart-fs-close {
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .chart-fs-close:hover { color: var(--gold); }
+        .chart-fs-body {
+            height: calc(100dvh - 64px);
+            position: relative;
+        }
+        .state-msg {
+            padding: 28px 20px;
+            text-align: center;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+        }
+        @media (max-width: 1024px) {
+            :root { --container-pad: 18px; }
+            .container { padding-top: 20px; }
+        }
+        @media (max-width: 720px) {
+            .hist-grid { grid-template-columns: 1fr; }
+            .panel-sub { font-size: 0.7rem; }
+            .chart-container { padding: 12px 10px 8px; }
+        }
+        @media (max-width: 640px) {
+            html { font-size: 14px; }
+            :root { --container-pad: 12px; }
+            .range-btn { padding: 8px 12px; }
+            .range-dates { width: 100%; }
+            .range-dates input[type="date"] { min-width: 0; flex: 1; }
+            .jump-dialog { width: min(360px, calc(100vw - 24px)); padding: 18px 16px 14px; }
+        }
+            .chart-fs-btn { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <main class="container">
+        <section class="panel">
+            <div class="panel-head">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">历史持仓</h2>
+                <span class="panel-sub">账户曲线在上，下方为各 ETF 持仓数量、成本与市值 · 数据来自 etf_hold/yyyy-mm-dd.json</span>
+            </div>
+            <div class="range-bar">
+                <button type="button" class="range-btn" data-range="all">全部</button>
+                <button type="button" class="range-btn active" data-range="month">本月</button>
+                <button type="button" class="range-btn" data-range="year">本年</button>
+                <button type="button" class="range-btn" data-range="1y">一年</button>
+                <div class="range-dates">
+                    <label>从 <input type="date" id="range-from"></label>
+                    <label>至 <input type="date" id="range-to"></label>
+                </div>
+            </div>
+            <p id="hist-empty" class="state-msg" hidden>暂无历史快照，请先执行 make hold。</p>
+            <div id="summary-grid" class="hist-grid">
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-acct-total" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总资产变化</span>
+                        <span class="meta" id="meta-acct-total">—</span>
+                    </div>
+                    <canvas id="chart-acct-total"></canvas>
+                </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-acct-pnl" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总浮动盈亏</span>
+                        <span class="meta" id="meta-acct-pnl">—</span>
+                    </div>
+                    <canvas id="chart-acct-pnl"></canvas>
+                </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-acct-pnl-pct" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总浮动盈亏%</span>
+                        <span class="meta" id="meta-acct-pnl-pct">—</span>
+                    </div>
+                    <canvas id="chart-acct-pnl-pct"></canvas>
+                </div>
+            </div>
+            <div class="panel-head" id="range-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">区间变化</h2>
+                <span class="panel-sub">随上方时间范围变化 · 相对区间首日前一交易日累计</span>
+            </div>
+            <div id="range-grid" class="hist-grid">
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-range-total" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">区间资产变化</span>
+                        <span class="meta" id="meta-range-total">—</span>
+                    </div>
+                    <canvas id="chart-range-total"></canvas>
+                </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-range-pnl" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">区间浮动盈亏</span>
+                        <span class="meta" id="meta-range-pnl">—</span>
+                    </div>
+                    <canvas id="chart-range-pnl"></canvas>
+                </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-range-pnl-pct" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">区间浮动盈亏%</span>
+                        <span class="meta" id="meta-range-pnl-pct">—</span>
+                    </div>
+                    <canvas id="chart-range-pnl-pct"></canvas>
+                </div>
+            </div>
+            <div class="panel-head" id="cal-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">当日盈亏</h2>
+                <span class="panel-sub">随上方时间范围变化 · 当日浮动盈亏 / 当日浮动盈亏%</span>
+            </div>
+            <div class="calendar-graph" id="calendar-graph">
+                <div class="calendar-graph-scroll">
+                    <svg id="calendar-graph-svg" role="img" aria-label="当日浮动盈亏日历"></svg>
+                </div>
+                <div class="calendar-graph-foot">
+                    <span class="calendar-graph-meta" id="calendar-graph-meta">—</span>
+                    <div class="calendar-graph-legend" aria-hidden="true">
+                        <span>亏损</span>
+                        <i class="cal-down-4"></i>
+                        <i class="cal-down-3"></i>
+                        <i class="cal-down-2"></i>
+                        <i class="cal-down-1"></i>
+                        <i class="cal-empty"></i>
+                        <i class="cal-up-1"></i>
+                        <i class="cal-up-2"></i>
+                        <i class="cal-up-3"></i>
+                        <i class="cal-up-4"></i>
+                        <span>盈利</span>
+                    </div>
+                </div>
+                <div class="calendar-graph-tip" id="calendar-graph-tip" hidden></div>
+            </div>
+            <div class="panel-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">分 ETF 持仓</h2>
+                <span class="panel-sub">纵轴为持仓数量</span>
+            </div>
+            <div id="hist-grid" class="hist-grid"></div>
+            <div class="panel-head" id="total-value-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">总 ETF 成本与市值</h2>
+                <span class="panel-sub">全部 ETF 持仓成本合计与市值</span>
+            </div>
+            <div id="total-value-grid" class="hist-grid">
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-total-value" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总 ETF 成本与市值</span>
+                        <span class="meta" id="meta-total-value">—</span>
+                    </div>
+                    <canvas id="chart-total-value"></canvas>
+                </div>
+            </div>
+            <div class="panel-head" id="value-head" style="margin-top: 28px;">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">分 ETF 成本与市值</h2>
+                <span class="panel-sub">同一张图上叠加持仓成本合计与市值</span>
+            </div>
+            <div id="value-grid" class="hist-grid"></div>
+        </section>
+    </main>
+
+    <script>
+        function etfFetch(input) { return fetch(input, { cache: 'no-store' }); }
+        let ETF_CODES = [];
+        const INVESTING_SLUG = { '511010': 'guotai-sse-deliverable-5-tb' };
+        const NAME_OVERRIDE = { '515180': '中证红利' };
+        const RANGE_LABEL = { all: '全部', month: '本月', year: '本年', '1y': '一年', custom: '自定义' };
+        const LINE_COLORS = [
+            'rgba(201, 168, 76, 0.95)',
+            'rgba(59, 138, 138, 0.95)',
+            'rgba(138, 180, 200, 0.95)',
+            'rgba(227, 193, 99, 0.9)',
+            'rgba(148, 120, 200, 0.9)',
+            'rgba(76, 175, 80, 0.85)',
+            'rgba(244, 67, 54, 0.75)',
+            'rgba(255, 152, 0, 0.85)',
+            'rgba(33, 150, 243, 0.85)',
+            'rgba(156, 39, 176, 0.8)'
+        ];
+
+        function codesFromHold(payload) {
+            const items = payload && Array.isArray(payload.items) ? payload.items : [];
+            const codes = [];
+            const seen = new Set();
+            for (const it of items) {
+                const c = String(it.code || '').trim();
+                if (c && !seen.has(c)) {
+                    seen.add(c);
+                    codes.push(c);
+                }
+            }
+            return codes;
+        }
+
+        function namesFromHold(payload) {
+            const items = payload && Array.isArray(payload.items) ? payload.items : [];
+            const out = {};
+            for (const it of items) {
+                const c = String(it.code || '').trim();
+                const n = String(it.name || '').trim();
+                if (c && n) out[c] = NAME_OVERRIDE[c] || n;
+            }
+            return out;
+        }
+
+        async function loadHoldMeta() {
+            try {
+                const r = await etfFetch('etf_hold.json');
+                if (!r.ok) return { codes: [], names: {} };
+                const payload = await r.json();
+                return { codes: codesFromHold(payload), names: namesFromHold(payload) };
+            } catch {
+                return { codes: [], names: {} };
+            }
+        }
+
+        function ymd(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        function investingUrl(code) {
+            const c = String(code || '').trim();
+            const slug = INVESTING_SLUG[c] || c;
+            return `https://cn.investing.com/etfs/${encodeURIComponent(slug)}`;
+        }
+        function xueqiuUrl(code) {
+            const c = String(code || '').trim();
+            const exch = c.startsWith('1') ? 'SZ' : 'SH';
+            return `https://xueqiu.com/S/${exch}${c}`;
+        }
+        function openJumpDialog(code, label) {
+            const dlg = document.getElementById('jumpDialog');
+            document.getElementById('jumpDialogSub').textContent = label || code;
+            document.getElementById('jumpInvesting').href = investingUrl(code);
+            document.getElementById('jumpXueqiu').href = xueqiuUrl(code);
+            dlg.showModal();
+        }
+        function bindJumpDialog() {
+            const dlg = document.getElementById('jumpDialog');
+            const close = () => dlg.close();
+            document.getElementById('jumpDialogClose').addEventListener('click', close);
+            dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+            document.getElementById('jumpInvesting').addEventListener('click', close);
+            document.getElementById('jumpXueqiu').addEventListener('click', close);
+        }
+        function rejectGate() {
+            try { window.stop(); } catch { /* ignore */ }
+            try { window.close(); } catch { /* ignore */ }
+            window.location.href = '/closed.html';
+        }
+        function bindGate() {
+            const GATE_KEY = '10etf-gate-ok';
+            const GATE_TTL_MS = 24 * 60 * 60 * 1000;
+            const dlg = document.getElementById('gateDialog');
+            if (!dlg || dlg.dataset.bound === '1') return;
+            const okAt = Number(localStorage.getItem(GATE_KEY));
+            if (Number.isFinite(okAt) && (Date.now() - okAt) < GATE_TTL_MS) {
+                document.documentElement.classList.remove('gate-locked');
+                dlg.dataset.bound = '1';
+                return;
+            }
+            dlg.dataset.bound = '1';
+            document.documentElement.classList.add('gate-locked');
+            let confirmed = false;
+            let exiting = false;
+            const exitPage = () => {
+                if (confirmed || exiting) return;
+                exiting = true;
+                try { if (dlg.open) dlg.close(); } catch { /* ignore */ }
+                rejectGate();
+            };
+            window.__rejectGate = exitPage;
+            dlg.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                exitPage();
+            });
+            document.addEventListener('pointerdown', (e) => {
+                if (!dlg.open || confirmed || exiting) return;
+                const panel = dlg.querySelector('.gate-panel');
+                if (panel && !panel.contains(e.target)) exitPage();
+            }, true);
+            const confirmBtn = document.getElementById('gateConfirm');
+            const rejectBtn = document.getElementById('gateReject');
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    confirmed = true;
+                    localStorage.setItem(GATE_KEY, String(Date.now()));
+                    document.documentElement.classList.remove('gate-locked');
+                    dlg.close();
+                });
+            }
+            if (rejectBtn) {
+                rejectBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    exitPage();
+                });
+            }
+            try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+        }
+        bindGate();
+        function escapeHtml(s) {
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+        function rangeBounds(key) {
+            const now = new Date();
+            const end = ymd(now);
+            if (key === 'month') {
+                return { from: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`, to: end };
+            }
+            if (key === 'year') {
+                return { from: `${now.getFullYear()}-01-01`, to: end };
+            }
+            if (key === '1y') {
+                const s = new Date(now);
+                s.setFullYear(s.getFullYear() - 1);
+                return { from: ymd(s), to: end };
+            }
+            return { from: '', to: '' };
+        }
+
+        let seriesByCode = {};
+        let valueByCode = {};
+        let accountByDate = {};
+        let names = {};
+        let allDates = [];
+        let activeRange = 'month';
+        const charts = {};
+        const chartSeries = {};
+        let fsSourceId = '';
+
+        function displayName(code) {
+            return NAME_OVERRIDE[code] || names[code] || code;
+        }
+
+        function fillOf(border) {
+            return border.replace(/[\d.]+\)$/, '0.12)');
+        }
+
+        function lastFinite(values) {
+            for (let i = values.length - 1; i >= 0; i--) {
+                if (Number.isFinite(values[i])) return values[i];
+            }
+            return NaN;
+        }
+
+        function intervalChange(rangeDates, pick) {
+            let base = NaN;
+            if (rangeDates.length) {
+                const idx = allDates.indexOf(rangeDates[0]);
+                if (idx > 0) base = pick(accountByDate[allDates[idx - 1]]);
+            }
+            return rangeDates.map((d) => {
+                const cur = pick(accountByDate[d]);
+                if (!Number.isFinite(cur)) return NaN;
+                if (!Number.isFinite(base)) base = cur;
+                return cur - base;
+            });
+        }
+
+        function dailyChange(date, pick) {
+            const idx = allDates.indexOf(date);
+            if (idx <= 0) return NaN;
+            const cur = pick(accountByDate[date]);
+            const prev = pick(accountByDate[allDates[idx - 1]]);
+            return Number.isFinite(cur) && Number.isFinite(prev) ? cur - prev : NaN;
+        }
+
+        function parseYmd(s) {
+            const [y, m, d] = String(s).split('-').map(Number);
+            return new Date(y, (m || 1) - 1, d || 1);
+        }
+
+        function shiftDate(date, days) {
+            const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            next.setDate(next.getDate() + days);
+            return next;
+        }
+
+        function mondayOf(date) {
+            const day = date.getDay();
+            return shiftDate(date, day === 0 ? -6 : 1 - day);
+        }
+
+        function pnlLevel(value, maxAbs) {
+            if (!Number.isFinite(value) || value === 0 || !(maxAbs > 0)) return 0;
+            const ratio = Math.abs(value) / maxAbs;
+            if (ratio <= 0.25) return 1;
+            if (ratio <= 0.5) return 2;
+            if (ratio <= 0.75) return 3;
+            return 4;
+        }
+
+        function drawCalendar(rangeDates) {
+            const svg = document.getElementById('calendar-graph-svg');
+            const meta = document.getElementById('calendar-graph-meta');
+            if (!svg) return;
+            svg.replaceChildren();
+            const fromVal = document.getElementById('range-from').value;
+            const toVal = document.getElementById('range-to').value;
+            const startKey = fromVal || rangeDates[0] || '';
+            const endKey = toVal || rangeDates[rangeDates.length - 1] || '';
+            if (!startKey || !endKey || startKey > endKey) {
+                if (meta) meta.textContent = '该区间暂无快照';
+                return;
+            }
+            const byDate = {};
+            for (const d of allDates) {
+                if (d < startKey || d > endKey) continue;
+                byDate[d] = {
+                    pnl: dailyChange(d, (a) => a?.pnl),
+                    pct: dailyChange(d, (a) => a?.pnlPct)
+                };
+            }
+            let maxAbs = 0;
+            for (const row of Object.values(byDate)) {
+                if (Number.isFinite(row.pnl)) maxAbs = Math.max(maxAbs, Math.abs(row.pnl));
+            }
+            const start = mondayOf(parseYmd(startKey));
+            const end = parseYmd(endKey);
+            const weeks = [];
+            for (let cursor = start; cursor <= end; cursor = shiftDate(cursor, 7)) weeks.push(cursor);
+            const labelW = 28;
+            const monthH = 18;
+            const gap = 4;
+            const avail = Math.max(320, (svg.parentElement && svg.parentElement.clientWidth) || 640);
+            const coarse = window.matchMedia('(pointer: coarse)').matches;
+            let cell = Math.floor((avail - labelW) / Math.max(weeks.length, 1)) - gap;
+            cell = Math.max(coarse ? 18 : 12, Math.min(coarse ? 28 : 22, cell));
+            const width = labelW + weeks.length * (cell + gap);
+            const height = monthH + 7 * (cell + gap);
+            const ns = 'http://www.w3.org/2000/svg';
+            const el = (name, attrs) => {
+                const node = document.createElementNS(ns, name);
+                for (const [key, val] of Object.entries(attrs)) node.setAttribute(key, String(val));
+                return node;
+            };
+            svg.setAttribute('width', String(width));
+            svg.setAttribute('height', String(height));
+            svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+            svg.style.width = width + 'px';
+            svg.style.height = height + 'px';
+            ['一', '三', '五'].forEach((label, i) => {
+                const text = el('text', {
+                    x: 0,
+                    y: monthH + (i * 2 + 1) * (cell + gap) - 2,
+                    class: 'cal-label'
+                });
+                text.textContent = label;
+                svg.appendChild(text);
+            });
+            let labeledMonth = -1;
+            weeks.forEach((week, wi) => {
+                let labelDay = null;
+                for (let di = 0; di < 7; di++) {
+                    const day = shiftDate(week, di);
+                    const key = ymd(day);
+                    if (key < startKey || key > endKey) continue;
+                    if (day.getMonth() !== labeledMonth) {
+                        labelDay = day;
+                        break;
+                    }
+                }
+                if (labelDay) {
+                    labeledMonth = labelDay.getMonth();
+                    const text = el('text', {
+                        x: labelW + wi * (cell + gap),
+                        y: 12,
+                        class: 'cal-label'
+                    });
+                    text.textContent = (labeledMonth + 1) + '月';
+                    svg.appendChild(text);
+                }
+                for (let di = 0; di < 7; di++) {
+                    const day = shiftDate(week, di);
+                    const key = ymd(day);
+                    if (key < startKey || key > endKey) continue;
+                    const x = labelW + wi * (cell + gap);
+                    const y = monthH + di * (cell + gap);
+                    const row = byDate[key];
+                    const rect = el('rect', { x, y, width: cell, height: cell, rx: 2, ry: 2 });
+                    if (!row || !Number.isFinite(row.pnl)) {
+                        rect.setAttribute('class', 'cal-empty');
+                    } else {
+                        const level = pnlLevel(row.pnl, maxAbs);
+                        const side = row.pnl > 0 ? 'up' : (row.pnl < 0 ? 'down' : 'zero');
+                        rect.setAttribute('class', side === 'zero' ? 'cal-zero' : `cal-${side}-${level}`);
+                        rect.dataset.date = key;
+                        rect.dataset.pnl = String(row.pnl);
+                        rect.dataset.pct = String(row.pct);
+                    }
+                    svg.appendChild(rect);
+                }
+            });
+            const last = [...rangeDates].reverse().find((d) => Number.isFinite(byDate[d]?.pnl));
+            if (meta) {
+                if (!last) meta.textContent = '该区间暂无较前一交易日的盈亏';
+                else {
+                    const row = byDate[last];
+                    const pct = Number.isFinite(row.pct) ? row.pct.toFixed(2) + '%' : '—';
+                    meta.textContent = last + '  当日浮动盈亏 ' + yen(row.pnl) + '  ·  ' + pct;
+                }
+            }
+        }
+
+        function bindCalendar() {
+            const svg = document.getElementById('calendar-graph-svg');
+            const tip = document.getElementById('calendar-graph-tip');
+            const scroller = svg && svg.closest('.calendar-graph-scroll');
+            if (!svg || !tip) return;
+            let touchX = 0;
+            let touchY = 0;
+            let touching = false;
+            const clearActive = () => {
+                svg.querySelectorAll('rect.cal-active').forEach((node) => node.classList.remove('cal-active'));
+            };
+            const hide = () => {
+                tip.hidden = true;
+                clearActive();
+            };
+            const fillTip = (cell) => {
+                const pnl = Number(cell.dataset.pnl);
+                const pct = Number(cell.dataset.pct);
+                const pctText = Number.isFinite(pct) ? pct.toFixed(2) + '%' : '—';
+                tip.innerHTML = cell.dataset.date
+                    + '<br>当日浮动盈亏 ' + yen(pnl)
+                    + '<br>当日浮动盈亏% ' + pctText;
+            };
+            const placeTip = (cell, event) => {
+                clearActive();
+                cell.classList.add('cal-active');
+                fillTip(cell);
+                tip.hidden = false;
+                const box = cell.getBoundingClientRect();
+                const w = tip.offsetWidth;
+                const h = tip.offsetHeight;
+                let left = event ? event.clientX + 12 : box.left + box.width / 2 - w / 2;
+                let top = event ? event.clientY + 12 : box.top - h - 10;
+                if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
+                if (left < 8) left = 8;
+                if (top + h > window.innerHeight - 8) top = event ? event.clientY - h - 12 : box.top - h - 10;
+                if (top < 8) top = box.bottom + 10;
+                tip.style.left = left + 'px';
+                tip.style.top = top + 'px';
+            };
+            svg.addEventListener('pointermove', (e) => {
+                if (e.pointerType && e.pointerType !== 'mouse') return;
+                const cell = e.target.closest && e.target.closest('rect[data-date]');
+                if (!cell) { hide(); return; }
+                placeTip(cell, e);
+            });
+            svg.addEventListener('pointerleave', (e) => {
+                if (e.pointerType && e.pointerType !== 'mouse') return;
+                hide();
+            });
+            svg.addEventListener('pointerdown', (e) => {
+                if (!e.pointerType || e.pointerType === 'mouse') return;
+                touching = true;
+                touchX = e.clientX;
+                touchY = e.clientY;
+            });
+            svg.addEventListener('pointerup', (e) => {
+                if (!touching || (e.pointerType && e.pointerType === 'mouse')) return;
+                touching = false;
+                const dx = e.clientX - touchX;
+                const dy = e.clientY - touchY;
+                if (dx * dx + dy * dy > 64) return;
+                const hit = document.elementFromPoint(e.clientX, e.clientY);
+                const cell = hit && hit.closest && hit.closest('rect[data-date]');
+                if (!cell || !svg.contains(cell)) { hide(); return; }
+                placeTip(cell, null);
+            });
+            svg.addEventListener('pointercancel', () => { touching = false; });
+            document.addEventListener('pointerdown', (e) => {
+                if (e.target.closest && e.target.closest('#calendar-graph')) return;
+                hide();
+            });
+            if (scroller) scroller.addEventListener('scroll', hide, { passive: true });
+        }
+
+        function registerOriginFillVsPlugin() {
+            if (typeof Chart === 'undefined' || Chart.registry.plugins.get('originFillVs')) return;
+            Chart.register({
+                id: 'originFillVs',
+                beforeDatasetsDraw(chart) {
+                    const { ctx, chartArea, data, scales } = chart;
+                    if (!chartArea) return;
+                    const yScale = scales.y;
+                    data.datasets.forEach((ds, di) => {
+                        const cfg = ds.originFillVs;
+                        if (!cfg) return;
+                        const meta = chart.getDatasetMeta(di);
+                        if (meta.hidden || !meta.data.length) return;
+                        const series = Array.isArray(ds.data) ? ds.data : [];
+                        const compareDi = cfg.compareIndex ?? 0;
+                        const compareData = data.datasets[compareDi]?.data || [];
+                        const compareMeta = chart.getDatasetMeta(compareDi);
+                        const above = cfg.above || 'rgba(59, 138, 138, 0.16)';
+                        const below = cfg.below || 'rgba(244, 67, 54, 0.22)';
+                        const bottom = chartArea.bottom;
+                        const points = meta.data;
+                        ctx.save();
+                        try {
+                            ctx.beginPath();
+                            ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+                            ctx.clip();
+                            for (let i = 0; i < points.length - 1; i++) {
+                                const p0 = points[i];
+                                const p1 = points[i + 1];
+                                if (!p0 || !p1 || p0.skip || p1.skip) continue;
+                                if (!Number.isFinite(p0.x) || !Number.isFinite(p0.y) || !Number.isFinite(p1.x) || !Number.isFinite(p1.y)) continue;
+                                const y0 = Number(series[i]);
+                                const c0 = Number(compareData[i]);
+                                const c1 = Number(compareData[i + 1]);
+                                const underwater = Number.isFinite(y0) && Number.isFinite(c0) && y0 < c0;
+                                let top0 = p0.y;
+                                let top1 = p1.y;
+                                if (underwater) {
+                                    const cp0 = compareMeta.data[i];
+                                    const cp1 = compareMeta.data[i + 1];
+                                    if (cp0 && !cp0.skip && Number.isFinite(cp0.y)) top0 = cp0.y;
+                                    else if (yScale && Number.isFinite(c0)) top0 = yScale.getPixelForValue(c0);
+                                    if (cp1 && !cp1.skip && Number.isFinite(cp1.y)) top1 = cp1.y;
+                                    else if (yScale && Number.isFinite(c1)) top1 = yScale.getPixelForValue(c1);
+                                }
+                                ctx.fillStyle = underwater ? below : above;
+                                ctx.beginPath();
+                                ctx.moveTo(p0.x, bottom);
+                                ctx.lineTo(p0.x, top0);
+                                ctx.lineTo(p1.x, top1);
+                                ctx.lineTo(p1.x, bottom);
+                                ctx.closePath();
+                                ctx.fill();
+                            }
+                        } finally {
+                            ctx.restore();
+                        }
+                    });
+                }
+            });
+        }
+
+        const NUM_GROUP_KEY = '10etf-num-group';
+        const THEME_KEY = '10etf-theme';
+        const GATE_KEY = '10etf-gate-ok';
+        const GATE_TTL_MS = 24 * 60 * 60 * 1000;
+        let numGroup = localStorage.getItem(NUM_GROUP_KEY) === 'qian' ? 'qian' : 'wan';
+
+        function cssVar(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+        function applyChartDefaults() {
+            if (typeof Chart === 'undefined') return;
+            registerOriginFillVsPlugin();
+            Chart.defaults.color = cssVar('--chart-muted');
+            Chart.defaults.borderColor = cssVar('--border');
+            Chart.defaults.font.family = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        }
+        function applyTheme(theme, { persist = true } = {}) {
+            const t = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.style.colorScheme = t;
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.content = t === 'light' ? '#f5f7fa' : '#0a0e17';
+            const btn = document.getElementById('themeToggle');
+            if (btn) btn.setAttribute('aria-label', t === 'light' ? '切换到黑色主题' : '切换到白色主题');
+            if (persist) localStorage.setItem(THEME_KEY, t);
+        }
+        function bindThemeToggle() {
+            applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark', { persist: false });
+            const btn = document.getElementById('themeToggle');
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+                applyTheme(next);
+                applyChartDefaults();
+                if (allDates.length) drawCharts();
+            });
+        }
+
+        function formatGrouped(n, fracDigits) {
+            if (!Number.isFinite(n)) return '—';
+            const size = numGroup === 'qian' ? 3 : 4;
+            const neg = n < 0;
+            const abs = Math.abs(n);
+            const s = fracDigits > 0 ? abs.toFixed(fracDigits) : String(Math.round(abs));
+            const [intRaw, frac] = s.split('.');
+            const parts = [];
+            for (let i = intRaw.length; i > 0; i -= size) {
+                parts.unshift(intRaw.slice(Math.max(0, i - size), i));
+            }
+            let out = parts.join(numGroup === 'qian' ? ',' : "'");
+            if (fracDigits > 0) out += '.' + frac;
+            return (neg ? '-' : '') + out;
+        }
+
+        function yen(n) {
+            if (!Number.isFinite(n)) return '—';
+            return '¥ ' + formatGrouped(n, 2);
+        }
+
+        function filterDates() {
+            const fromEl = document.getElementById('range-from');
+            const toEl = document.getElementById('range-to');
+            const from = fromEl.value;
+            const to = toEl.value;
+            return allDates.filter((d) => (!from || d >= from) && (!to || d <= to));
+        }
+
+        function screenTier() {
+            const w = window.innerWidth;
+            if (w <= 640) return 'sm';
+            if (w <= 1024) return 'md';
+            return 'lg';
+        }
+
+        function drawChart(canvasId, dates, datasets, opts) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            if (canvasId !== 'chart-fs') {
+                chartSeries[canvasId] = { dates, datasets, opts };
+            }
+            if (charts[canvasId]) {
+                charts[canvasId].destroy();
+                delete charts[canvasId];
+            }
+            const leftover = typeof Chart !== 'undefined' ? Chart.getChart(canvas) : null;
+            if (leftover) leftover.destroy();
+            const tier = screenTier();
+            const aspect = tier === 'sm' ? 1.7 : (tier === 'md' ? 2.1 : 2.8);
+            const fs = canvasId === 'chart-fs';
+            const multi = datasets.length > 1;
+            charts[canvasId] = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: datasets.map((ds) => ({
+                        label: ds.label || '',
+                        data: ds.values.map((v) => (Number.isFinite(v) ? v : null)),
+                        borderColor: ds.color,
+                        backgroundColor: fillOf(ds.color),
+                        fill: ds.fill !== undefined ? ds.fill : !multi,
+                        tension: 0.25,
+                        spanGaps: true,
+                        pointRadius: dates.length <= 2 ? 4 : (fs ? 3 : 2),
+                        pointHoverRadius: 6,
+                        borderWidth: fs ? 2.5 : 2,
+                        borderDash: ds.dash || [],
+                        originFillVs: ds.originFillVs || null
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: !fs,
+                    aspectRatio: aspect,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: multi,
+                            labels: {
+                                color: cssVar('--chart-muted'),
+                                boxWidth: 10,
+                                boxHeight: 2,
+                                font: { size: fs ? 12 : 10 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const y = ctx.parsed.y;
+                                    if (opts.tooltip) return opts.tooltip(y, ctx);
+                                    return (ctx.dataset.label ? ctx.dataset.label + ' ' : '') + String(y);
+                                },
+                                afterBody: (items) => {
+                                    if (!opts.tooltipAfter) return '';
+                                    return opts.tooltipAfter(items);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: cssVar('--chart-muted'), maxRotation: 0, autoSkip: true, font: { size: fs ? 12 : 10 } },
+                            grid: { color: cssVar('--chart-grid') }
+                        },
+                        y: {
+                            beginAtZero: !!opts.beginAtZero,
+                            ticks: {
+                                color: cssVar('--chart-muted'),
+                                font: { size: fs ? 12 : 10 },
+                                callback: opts.tick || ((v) => v)
+                            },
+                            grid: { color: cssVar('--chart-grid') }
+                        }
+                    }
+                }
+            });
+        }
+
+        function drawLine(canvasId, values, dates, opts) {
+            drawChart(canvasId, dates, [{
+                label: opts.label || '',
+                values,
+                color: opts.color
+            }], opts);
+        }
+
+        function redrawFsChart() {
+            const dlg = document.getElementById('chartFsDialog');
+            if (!dlg || !dlg.open || !fsSourceId) return;
+            const d = chartSeries[fsSourceId];
+            if (!d) return;
+            drawChart('chart-fs', d.dates, d.datasets, d.opts);
+        }
+
+        function openChartFs(canvasId) {
+            const d = chartSeries[canvasId];
+            if (!d) return;
+            fsSourceId = canvasId;
+            const btn = document.querySelector(`.chart-fs-btn[data-canvas="${canvasId}"]`);
+            const box = btn && btn.closest('.chart-container');
+            const titleEl = box && box.querySelector('.chart-head .title, .chart-head .etf-jump');
+            const metaEl = box && box.querySelector('.chart-head .meta');
+            document.getElementById('chartFsTitle').textContent = (titleEl && titleEl.textContent.trim()) || '全屏查看';
+            document.getElementById('chartFsMeta').textContent = (metaEl && metaEl.textContent.trim()) || '';
+            const dlg = document.getElementById('chartFsDialog');
+            dlg.showModal();
+            window.requestAnimationFrame(() => {
+                redrawFsChart();
+            });
+        }
+
+        function bindChartFs() {
+            const dlg = document.getElementById('chartFsDialog');
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.chart-fs-btn');
+                if (!btn) return;
+                openChartFs(btn.dataset.canvas || '');
+            });
+            document.getElementById('chartFsClose').addEventListener('click', () => dlg.close());
+            dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+            dlg.addEventListener('close', () => {
+                if (charts['chart-fs']) {
+                    charts['chart-fs'].destroy();
+                    delete charts['chart-fs'];
+                }
+                fsSourceId = '';
+            });
+        }
+
+        function drawCharts() {
+            const rangeDates = filterDates();
+            (document.getElementById('nav-range') || document.createElement('span')).textContent = RANGE_LABEL[activeRange] || '自定义';
+
+            const totals = rangeDates.map((d) => accountByDate[d]?.total);
+            const pnls = rangeDates.map((d) => accountByDate[d]?.pnl);
+            const pcts = rangeDates.map((d) => accountByDate[d]?.pnlPct);
+            document.getElementById('meta-acct-total').textContent = yen(lastFinite(totals));
+            document.getElementById('meta-acct-pnl').textContent = yen(lastFinite(pnls));
+            const lastPct = lastFinite(pcts);
+            document.getElementById('meta-acct-pnl-pct').textContent =
+                Number.isFinite(lastPct) ? lastPct.toFixed(2) + '%' : '—';
+
+            const yenTick = (v) => formatGrouped(Number(v), 0);
+            drawLine('chart-acct-total', totals, rangeDates, {
+                color: 'rgba(201, 168, 76, 0.95)',
+                tooltip: (y) => '总资产 ' + yen(y),
+                tick: yenTick
+            });
+            drawLine('chart-acct-pnl', pnls, rangeDates, {
+                color: 'rgba(244, 67, 54, 0.75)',
+                tooltip: (y) => '浮动盈亏 ' + yen(y),
+                tick: yenTick
+            });
+            drawLine('chart-acct-pnl-pct', pcts, rangeDates, {
+                color: 'rgba(59, 138, 138, 0.95)',
+                tooltip: (y) => Number.isFinite(y) ? '浮动盈亏% ' + y.toFixed(2) + '%' : '—',
+                tick: (v) => Number(v).toFixed(1) + '%'
+            });
+
+            const rangeTotals = intervalChange(rangeDates, (a) => a?.total);
+            const rangePnls = intervalChange(rangeDates, (a) => a?.pnl);
+            const rangePcts = intervalChange(rangeDates, (a) => a?.pnlPct);
+            document.getElementById('meta-range-total').textContent = yen(lastFinite(rangeTotals));
+            document.getElementById('meta-range-pnl').textContent = yen(lastFinite(rangePnls));
+            const lastRangePct = lastFinite(rangePcts);
+            document.getElementById('meta-range-pnl-pct').textContent =
+                Number.isFinite(lastRangePct) ? lastRangePct.toFixed(2) + '%' : '—';
+
+            drawLine('chart-range-total', rangeTotals, rangeDates, {
+                color: 'rgba(201, 168, 76, 0.95)',
+                tooltip: (y) => '区间变化 ' + yen(y),
+                tick: yenTick,
+                beginAtZero: true
+            });
+            drawLine('chart-range-pnl', rangePnls, rangeDates, {
+                color: 'rgba(244, 67, 54, 0.75)',
+                tooltip: (y) => '区间变化 ' + yen(y),
+                tick: yenTick,
+                beginAtZero: true
+            });
+            drawLine('chart-range-pnl-pct', rangePcts, rangeDates, {
+                color: 'rgba(59, 138, 138, 0.95)',
+                tooltip: (y) => Number.isFinite(y) ? '区间变化 ' + y.toFixed(2) + '%' : '—',
+                tick: (v) => Number(v).toFixed(1) + '%',
+                beginAtZero: true
+            });
+
+            const dates = rangeDates;
+
+            const totalCosts = dates.map((d) => accountByDate[d]?.cost ?? 0);
+            const totalMvs = dates.map((d) => accountByDate[d]?.mv ?? 0);
+            const lastTotalCost = lastFinite(totalCosts);
+            const lastTotalMv = lastFinite(totalMvs);
+            const totalMeta = document.getElementById('meta-total-value');
+            if (totalMeta) {
+                totalMeta.textContent = dates.length
+                    ? `市值 ${yen(lastTotalMv)} · 成本 ${yen(lastTotalCost)}`
+                    : '—';
+            }
+            drawChart('chart-total-value', dates, [
+                { label: '持仓成本', values: totalCosts, color: 'rgba(201, 168, 76, 0.95)', dash: [5, 4], fill: false },
+                {
+                    label: '市值',
+                    values: totalMvs,
+                    color: 'rgba(59, 138, 138, 0.95)',
+                    fill: false,
+                    originFillVs: {
+                        compareIndex: 0,
+                        above: 'rgba(59, 138, 138, 0.16)',
+                        below: 'rgba(244, 67, 54, 0.22)'
+                    }
+                }
+            ], {
+                tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
+                tooltipAfter: (items) => {
+                    const byLabel = {};
+                    for (const it of items) {
+                        byLabel[it.dataset.label] = it.parsed.y;
+                    }
+                    const cost = byLabel['持仓成本'];
+                    const mv = byLabel['市值'];
+                    if (!Number.isFinite(cost) || !Number.isFinite(mv)) return '浮动盈亏 —';
+                    const pnl = mv - cost;
+                    const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
+                    return '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
+                },
+                tick: yenTick
+            });
+
+            ETF_CODES.forEach((code, i) => {
+                const map = seriesByCode[code] || {};
+                const values = dates.map((d) => (d in map ? map[d] : 0));
+                const last = values.length ? values[values.length - 1] : 0;
+                const meta = document.getElementById(`meta-${code}`);
+                if (meta) meta.textContent = dates.length ? formatGrouped(last, 0) : '—';
+                drawLine(`chart-${code}`, values, dates, {
+                    color: LINE_COLORS[i % LINE_COLORS.length],
+                    tooltip: (y) => '持仓 ' + formatGrouped(Number(y), 0),
+                    beginAtZero: true,
+                    tick: (v) => formatGrouped(Number(v), 0)
+                });
+
+                const vmap = valueByCode[code] || {};
+                const costs = dates.map((d) => (d in vmap ? vmap[d].cost : 0));
+                const mvs = dates.map((d) => (d in vmap ? vmap[d].mv : 0));
+                const lastCost = lastFinite(costs);
+                const lastMv = lastFinite(mvs);
+                const vmeta = document.getElementById(`meta-value-${code}`);
+                if (vmeta) {
+                    vmeta.textContent = dates.length
+                        ? `市值 ${yen(lastMv)} · 成本 ${yen(lastCost)}`
+                        : '—';
+                }
+                drawChart(`chart-value-${code}`, dates, [
+                    { label: '持仓成本', values: costs, color: 'rgba(201, 168, 76, 0.95)', dash: [5, 4], fill: false },
+                    {
+                        label: '市值',
+                        values: mvs,
+                        color: 'rgba(59, 138, 138, 0.95)',
+                        fill: false,
+                        originFillVs: {
+                            compareIndex: 0,
+                            above: 'rgba(59, 138, 138, 0.16)',
+                            below: 'rgba(244, 67, 54, 0.22)'
+                        }
+                    }
+                ], {
+                    tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
+                    tooltipAfter: (items) => {
+                        const byLabel = {};
+                        for (const it of items) {
+                            byLabel[it.dataset.label] = it.parsed.y;
+                        }
+                        const cost = byLabel['持仓成本'];
+                        const mv = byLabel['市值'];
+                        if (!Number.isFinite(cost) || !Number.isFinite(mv)) return '浮动盈亏 —';
+                        const pnl = mv - cost;
+                        const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
+                        return '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
+                    },
+                    tick: yenTick
+                });
+            });
+            drawCalendar(rangeDates);
+            redrawFsChart();
+        }
+
+        function setRange(key, { syncInputs = true } = {}) {
+            activeRange = key;
+            document.querySelectorAll('.range-btn').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.range === key);
+            });
+            if (syncInputs) {
+                const b = rangeBounds(key);
+                document.getElementById('range-from').value = b.from;
+                document.getElementById('range-to').value = b.to;
+            }
+            drawCharts();
+        }
+
+        function chartCard(code, canvasId, metaId) {
+            const label = `${displayName(code)}[${code}]`;
+            return `
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="${canvasId}" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <button type="button" class="etf-jump" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}" title="选择打开英为财情或雪球">${escapeHtml(label)}</button>
+                        <span class="meta" id="${metaId}">—</span>
+                    </div>
+                    <canvas id="${canvasId}"></canvas>
+                </div>
+            `;
+        }
+
+        function buildGrid() {
+            document.getElementById('hist-grid').innerHTML = ETF_CODES.map((code) =>
+                chartCard(code, `chart-${code}`, `meta-${code}`)
+            ).join('');
+            document.getElementById('value-grid').innerHTML = ETF_CODES.map((code) =>
+                chartCard(code, `chart-value-${code}`, `meta-value-${code}`)
+            ).join('');
+        }
+
+        function syncNumToggle() {
+            document.querySelectorAll('.num-toggle button').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.group === numGroup);
+            });
+        }
+
+        function bindNumToggle() {
+            syncNumToggle();
+            document.querySelectorAll('.num-toggle button').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const g = btn.dataset.group;
+                    if (g !== 'wan' && g !== 'qian') return;
+                    numGroup = g;
+                    localStorage.setItem(NUM_GROUP_KEY, numGroup);
+                    syncNumToggle();
+                    if (allDates.length) drawCharts();
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            bindGate();
+            applyChartDefaults();
+            bindNumToggle();
+            bindThemeToggle();
+            bindJumpDialog();
+            bindChartFs();
+            bindCalendar();
+            const onEtfJump = (e) => {
+                const jump = e.target.closest('.etf-jump');
+                if (!jump) return;
+                openJumpDialog(jump.dataset.code || '', jump.dataset.label || jump.textContent);
+            };
+            document.getElementById('hist-grid').addEventListener('click', onEtfJump);
+            document.getElementById('value-grid').addEventListener('click', onEtfJump);
+            document.querySelectorAll('.range-btn').forEach((btn) => {
+                btn.addEventListener('click', () => setRange(btn.dataset.range));
+            });
+            const fromEl = document.getElementById('range-from');
+            const toEl = document.getElementById('range-to');
+            const onCustom = () => {
+                activeRange = 'custom';
+                document.querySelectorAll('.range-btn').forEach((b) => b.classList.remove('active'));
+                drawCharts();
+            };
+            fromEl.addEventListener('change', onCustom);
+            toEl.addEventListener('change', onCustom);
+
+            const holdMeta = await loadHoldMeta();
+            const totalHead = document.getElementById('total-value-head');
+            const totalGrid = document.getElementById('total-value-grid');
+            const valueHead = document.getElementById('value-head');
+            if (!holdMeta.codes.length) {
+                document.getElementById('hist-empty').hidden = false;
+                document.getElementById('hist-empty').textContent = '暂无 etf_hold.json，请先执行 make hold。';
+                document.getElementById('summary-grid').hidden = true;
+                if (totalHead) totalHead.hidden = true;
+                if (totalGrid) totalGrid.hidden = true;
+                if (valueHead) valueHead.hidden = true;
+                (document.getElementById('nav-days') || document.createElement('span')).textContent = '0';
+                return;
+            }
+            ETF_CODES = holdMeta.codes;
+            names = { ...holdMeta.names };
+
+            let dates = [];
+            try {
+                const r = await etfFetch('etf_hold/index.json');
+                if (r.ok) {
+                    const d = await r.json();
+                    dates = Array.isArray(d.dates) ? d.dates : (Array.isArray(d) ? d : []);
+                }
+            } catch { /* ignore */ }
+
+            const empty = document.getElementById('hist-empty');
+            const summary = document.getElementById('summary-grid');
+            const rangeGrid = document.getElementById('range-grid');
+            const rangeHead = document.getElementById('range-head');
+            const calHead = document.getElementById('cal-head');
+            const cal = document.getElementById('calendar-graph');
+            if (!dates.length) {
+                empty.hidden = false;
+                summary.hidden = true;
+                if (rangeGrid) rangeGrid.hidden = true;
+                if (rangeHead) rangeHead.hidden = true;
+                if (calHead) calHead.hidden = true;
+                if (cal) cal.hidden = true;
+                if (totalHead) totalHead.hidden = true;
+                if (totalGrid) totalGrid.hidden = true;
+                if (valueHead) valueHead.hidden = true;
+                (document.getElementById('nav-days') || document.createElement('span')).textContent = '0';
+                return;
+            }
+
+            const payloads = await Promise.all(dates.map(async (day) => {
+                try {
+                    const r = await etfFetch(`etf_hold/${day}.json`);
+                    if (!r.ok) return null;
+                    return { day, data: await r.json() };
+                } catch {
+                    return null;
+                }
+            }));
+
+            allDates = [];
+            seriesByCode = Object.fromEntries(ETF_CODES.map((c) => [c, {}]));
+            valueByCode = Object.fromEntries(ETF_CODES.map((c) => [c, {}]));
+            accountByDate = {};
+            for (const row of payloads) {
+                if (!row || !row.data) continue;
+                const day = row.data.date || row.day;
+                allDates.push(day);
+                const items = Array.isArray(row.data.items) ? row.data.items : [];
+                const costSum = items.reduce((s, it) => s + (Number(it.cost_value) || 0), 0);
+                const mvSum = items.reduce((s, it) => s + (Number(it.market_value) || 0), 0);
+                const pnl = Number(row.data.float_profit);
+                accountByDate[day] = {
+                    total: Number(row.data.total),
+                    pnl,
+                    pnlPct: costSum > 0 && Number.isFinite(pnl) ? (pnl / costSum) * 100 : NaN,
+                    cost: costSum,
+                    mv: mvSum
+                };
+                for (const it of items) {
+                    const code = String(it.code || '').trim();
+                    if (!seriesByCode[code]) continue;
+                    seriesByCode[code][day] = Number(it.amount) || 0;
+                    const costVal = Number(it.cost_value);
+                    const mvVal = Number(it.market_value);
+                    valueByCode[code][day] = {
+                        cost: Number.isFinite(costVal) ? costVal : 0,
+                        mv: Number.isFinite(mvVal) ? mvVal : 0
+                    };
+                    if (!names[code]) {
+                        const n = NAME_OVERRIDE[code] || String(it.name || '').trim();
+                        if (n) names[code] = n;
+                    }
+                }
+            }
+            allDates = [...new Set(allDates)].sort();
+            (document.getElementById('nav-days') || document.createElement('span')).textContent = String(allDates.length);
+            if (!allDates.length) {
+                empty.hidden = false;
+                return;
+            }
+            empty.hidden = true;
+            if (calHead) calHead.hidden = false;
+            if (cal) cal.hidden = false;
+            buildGrid();
+            setRange('month');
+            let lastTier = screenTier();
+            window.addEventListener('resize', () => {
+                window.clearTimeout(window.__10etfResize);
+                window.__10etfResize = window.setTimeout(() => {
+                    const next = screenTier();
+                    if (next === lastTier) return;
+                    lastTier = next;
+                    applyChartDefaults();
+                    if (allDates.length) drawCharts();
+                }, 180);
+            });
+        });
+    
+        openJumpDialog = function () {};
+        bindJumpDialog = function () {};
+        bindChartFs = function () {};
+        openChartFs = function () {};
+</script>
+</body>
+</html>

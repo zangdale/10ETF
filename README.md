@@ -65,7 +65,7 @@ make tray-build
 
 生成项目根目录的 `10ETF.app`。构建时会把当时的 `kline/info.json` 放进应用包。
 
-Rust / gpui 版本（菜单栏 + 原生持仓/历史/K线/回测/设置窗口，直接读本地 JSON）：
+Rust / gpui 版本（菜单栏 + 窗口；持仓、历史、K 线、回测、设置都用程序内 HTML，只读配置的 etf_hold 与 kline）：
 
 ```bash
 make tray-rust

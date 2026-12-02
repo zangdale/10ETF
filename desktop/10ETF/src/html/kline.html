@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="10etf-desktop" content="kline">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0e17">
+    <meta name="color-scheme" content="dark light">
+    <title>10ETF 历史 K 线</title>
+    <script src="chart.js" defer></script>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2234;
+            --border: #1e2d45;
+            --gold: #c9a84c;
+            --gold-dim: rgba(201, 168, 76, 0.15);
+            --teal: #3b8a8a;
+            --good: #4caf50;
+            --bad: #f44336;
+            --market-up: var(--bad);
+            --market-down: var(--good);
+            --text-primary: #e8edf5;
+            --text-secondary: #8896ab;
+            --text-dim: #5a6678;
+            --overlay-nav-bg: rgba(10, 14, 23, 0.85);
+            --overlay-grid: rgba(59, 138, 138, 0.03);
+            --dialog-backdrop: rgba(10, 14, 23, 0.72);
+            --chart-muted: #8896ab;
+            --chart-grid: rgba(30, 45, 69, 0.9);
+            --theme-btn-bg: #2a3448;
+            --theme-btn-fg: #e8edf5;
+            --radius-2xl: 12px;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+            --container-max: 1200px;
+            --container-pad: 24px;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+        }
+        html[data-theme="light"] {
+            --bg-primary: #f5f7fa;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border: #d8dee8;
+            --gold: #b8922e;
+            --gold-dim: rgba(184, 146, 46, 0.14);
+            --text-primary: #1a2332;
+            --text-secondary: #5a6678;
+            --text-dim: #8a94a3;
+            --overlay-nav-bg: rgba(245, 247, 250, 0.9);
+            --overlay-grid: rgba(59, 138, 138, 0.07);
+            --dialog-backdrop: rgba(26, 35, 50, 0.38);
+            --chart-muted: #5a6678;
+            --chart-grid: rgba(200, 208, 220, 0.95);
+            --theme-btn-bg: #e8ecf2;
+            --theme-btn-fg: #1a2332;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { font-size: 15px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            padding-bottom: max(16px, var(--safe-bottom));
+            padding-left: var(--safe-left);
+            padding-right: var(--safe-right);
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(var(--overlay-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--overlay-grid) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 0;
+        }
+        .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+        .container {
+            max-width: var(--container-max);
+            margin: 0 auto;
+            padding: 28px var(--container-pad) 40px;
+            position: relative;
+            z-index: 1;
+        }
+        .site-footer {
+            max-width: var(--container-max);
+            margin: 0 auto;
+            padding: 8px var(--container-pad) max(32px, calc(var(--safe-bottom) + 24px));
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 28px;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+            border-top: 1px solid var(--border);
+        }
+        .site-footer a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.82rem;
+        }
+        .site-footer a:hover { color: var(--gold); }
+        .jump-dialog {
+            position: fixed;
+            inset: 0;
+            margin: auto;
+            height: fit-content;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 22px 22px 16px;
+            width: min(360px, calc(100vw - 32px));
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+        }
+        .jump-dialog::backdrop { background: var(--dialog-backdrop); }
+        .jump-dialog h3 { margin: 0 0 4px; font-size: 0.95rem; font-weight: 600; }
+        .jump-dialog .jump-sub { margin: 0 0 16px; font-size: 0.78rem; color: var(--text-secondary); }
+        .jump-dialog-actions { display: flex; flex-direction: column; gap: 10px; }
+        .jump-dialog-actions a {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+        }
+        .jump-dialog-actions a:hover {
+            color: var(--gold);
+            border-color: var(--gold);
+            background: var(--gold-dim);
+        }
+        .jump-dialog-cancel {
+            margin-top: 12px;
+            width: 100%;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font: inherit;
+            font-size: 0.82rem;
+            cursor: pointer;
+            padding: 8px;
+        }
+        .jump-dialog-cancel:hover { color: var(--text-secondary); }
+        .jump-dialog.gate-dialog {
+            width: 100vw;
+            max-width: none;
+            height: 100dvh;
+            max-height: none;
+            margin: 0;
+            padding: 16px;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            inset: 0;
+        }
+        .jump-dialog.gate-dialog[open] {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gate-panel {
+            width: min(420px, calc(100vw - 32px));
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 22px 22px 16px;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+        }
+        .gate-dialog ol {
+            list-style: none;
+            margin: 12px 0 18px;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .gate-dialog li {
+            display: grid;
+            grid-template-columns: 1.6rem 1fr;
+            gap: 8px 10px;
+            align-items: start;
+        }
+        .gate-dialog .gate-num {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--gold);
+            line-height: 1.4;
+        }
+        .gate-dialog .gate-title { font-weight: 600; color: var(--text-primary); line-height: 1.4; }
+        .gate-dialog .gate-desc {
+            grid-column: 2;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+        .gate-dialog-actions { display: flex; gap: 10px; }
+        .gate-dialog-actions button {
+            flex: 1;
+            font: inherit;
+            font-size: 0.9rem;
+            padding: 10px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .gate-ok {
+            border: 1px solid rgba(201, 168, 76, 0.45);
+            background: var(--gold-dim);
+            color: var(--gold);
+        }
+        .gate-ok:hover { border-color: var(--gold); }
+        .gate-no {
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+        }
+        .gate-no:hover { color: var(--text-primary); }
+        html.gate-locked body > *:not(#gateDialog) { visibility: hidden; }
+        .panel { margin-bottom: 32px; }
+        .panel-head {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            margin-bottom: 16px;
+        }
+        .panel-head .accent-line {
+            width: 48px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--gold), transparent);
+            align-self: center;
+        }
+        .panel-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            margin: 0;
+        }
+        .panel-sub { font-size: 0.78rem; color: var(--text-dim); }
+        .range-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 14px;
+            margin-bottom: 18px;
+        }
+        .range-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            font: inherit;
+            font-size: 0.78rem;
+        }
+        .range-btn:hover { color: var(--gold); }
+        .range-btn.active {
+            color: var(--gold);
+            border-color: rgba(201, 168, 76, 0.45);
+            background: var(--gold-dim);
+        }
+        .range-year { position: relative; }
+        .range-year-btn::after {
+            content: "";
+            display: inline-block;
+            margin-left: 6px;
+            border: 4px solid transparent;
+            border-top-color: currentColor;
+            vertical-align: 1px;
+        }
+        .range-year-menu {
+            position: absolute;
+            z-index: 30;
+            top: calc(100% + 6px);
+            left: 0;
+            min-width: 7.5rem;
+            max-height: 16rem;
+            overflow: auto;
+            padding: 4px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-card);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+        }
+        .range-year-menu[hidden] { display: none; }
+        .range-year-menu button {
+            display: block;
+            width: 100%;
+            padding: 7px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            text-align: left;
+            cursor: pointer;
+            font: inherit;
+            font-size: 0.78rem;
+        }
+        .range-year-menu button:hover,
+        .range-year-menu button[aria-selected="true"] {
+            color: var(--gold);
+            background: var(--gold-dim);
+        }
+        .range-dates {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            font-size: 0.78rem;
+        }
+        .range-dates input[type="date"] {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color-scheme: inherit;
+        }
+        .info-table-wrap {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            overflow-x: auto;
+            margin-bottom: 24px;
+        }
+        .info-table {
+            width: 100%;
+            min-width: 42rem;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+            table-layout: fixed;
+        }
+        .info-table th {
+            background: var(--bg-secondary);
+            color: var(--text-dim);
+            font-weight: 600;
+            font-size: 0.68rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .info-table th:nth-child(1),
+        .info-table td:nth-child(1) { width: 5.5rem; }
+        .info-table th:nth-child(2),
+        .info-table td:nth-child(2) { width: 5.5rem; }
+        .info-table th:nth-child(3),
+        .info-table td:nth-child(3) {
+            width: auto;
+            min-width: 16rem;
+            padding-right: 8px;
+        }
+        .info-table th.num,
+        .info-table td.num {
+            width: 7.2rem;
+            text-align: left;
+            padding-left: 8px;
+        }
+        .info-table .th-sort {
+            appearance: none;
+            background: none;
+            border: 0;
+            padding: 0 16px 0 0;
+            margin: 0;
+            color: inherit;
+            font: inherit;
+            letter-spacing: inherit;
+            text-transform: inherit;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            white-space: nowrap;
+        }
+        .info-table .th-sort:hover { color: var(--gold); }
+        .info-table .th-sort.sort-asc::after,
+        .info-table .th-sort.sort-desc::after {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 11px;
+            color: var(--gold);
+        }
+        .info-table .th-sort.sort-asc::after { content: "↑"; }
+        .info-table .th-sort.sort-desc::after { content: "↓"; }
+        .info-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+        .info-table tbody tr:last-child td { border-bottom: none; }
+        .info-table .num { font-variant-numeric: tabular-nums; }
+        .pct-up { color: var(--market-up); font-weight: 600; }
+        .pct-down-num { color: var(--market-down); font-weight: 600; }
+        .wk52 {
+            width: 100%;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 4px;
+        }
+        .wk52-meta {
+            display: grid;
+            grid-template-columns: 7.4ch minmax(72px, 1fr) 7.4ch;
+            align-items: center;
+            column-gap: 10px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-dim);
+        }
+        .wk52-lo,
+        .wk52-hi {
+            overflow: hidden;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
+        .wk52-track {
+            position: relative;
+            min-width: 0;
+            width: 100%;
+            height: 8px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+        .wk52-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, rgba(244, 67, 54, 0.45), var(--gold));
+        }
+        .wk52-mark {
+            position: absolute;
+            top: 50%;
+            width: 11px;
+            height: 11px;
+            margin-left: -5.5px;
+            margin-top: -5.5px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 0 1px var(--gold-dim);
+        }
+        .wk52-now {
+            color: var(--gold);
+            font-weight: 600;
+            white-space: nowrap;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            text-align: center;
+            line-height: 1.2;
+        }
+        .hist-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px;
+        }
+        @media (min-width: 720px) {
+            .hist-grid { grid-template-columns: 1fr 1fr; }
+        }
+        .chart-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            padding: 16px 14px 10px;
+            position: relative;
+        }
+        .chart-fs-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 2;
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 0;
+        }
+        .chart-fs-btn:hover { color: var(--gold); background: var(--gold-dim); }
+        .chart-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 6px;
+            padding: 0 36px 0 4px;
+        }
+        .chart-head .etf-jump {
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+        .chart-head .etf-jump:hover { color: var(--gold); }
+        .chart-head .meta {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+        .chart-fs-dialog {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            max-width: none;
+            max-height: none;
+            margin: 0;
+            border: none;
+            padding: 12px 16px 16px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        .chart-fs-dialog::backdrop { background: var(--dialog-backdrop); }
+        .chart-fs-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+            min-height: 36px;
+        }
+        .chart-fs-bar .title { font-size: 0.95rem; font-weight: 600; }
+        .chart-fs-bar .meta {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-left: auto;
+        }
+        .chart-fs-close {
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .chart-fs-close:hover { color: var(--gold); }
+        .chart-fs-body { height: calc(100dvh - 64px); position: relative; }
+        .state-msg {
+            padding: 28px 20px;
+            text-align: center;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+        }
+        @media (max-width: 1024px) {
+            :root { --container-pad: 18px; }
+            .container { padding-top: 20px; }
+        }
+        @media (max-width: 640px) {
+            html { font-size: 14px; }
+            :root { --container-pad: 12px; }
+            .range-dates { width: 100%; }
+            .range-dates input[type="date"] { min-width: 0; flex: 1; }
+        }
+            .chart-fs-btn { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <main class="container">
+        <section class="panel">
+            <div class="panel-head">
+                <span class="accent-line" aria-hidden="true"></span>
+                <h2 class="panel-title">历史日 K</h2>
+                <span class="panel-sub">收盘价折线 · 表格为最新价在 52 周高低点中的位置 · 数据来自东财</span>
+            </div>
+            <div class="range-bar">
+                <button type="button" class="range-btn" data-range="all">全部</button>
+                <button type="button" class="range-btn active" data-range="year">本年</button>
+                <div class="range-year">
+                    <button type="button" class="range-btn range-year-btn" id="range-years-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="range-years-menu">一年</button>
+                    <div class="range-year-menu" id="range-years-menu" role="listbox" aria-label="按年数查看" hidden></div>
+                </div>
+                <button type="button" class="range-btn" data-range="month">本月</button>
+                <div class="range-dates">
+                    <label>从 <input type="date" id="range-from"></label>
+                    <label>至 <input type="date" id="range-to"></label>
+                </div>
+            </div>
+            <p id="kline-empty" class="state-msg" hidden>暂无 K 线数据，请先执行 make kline。</p>
+            <div id="info-wrap" class="info-table-wrap" hidden>
+                <table class="info-table">
+                    <thead>
+                        <tr>
+                            <th>代码</th>
+                            <th>名称</th>
+                            <th><button type="button" class="th-sort" data-sort="week52" aria-sort="none">52周范围</button></th>
+                            <th class="num"><button type="button" class="th-sort" data-sort="week52pct" aria-sort="none">52周涨幅%</button></th>
+                            <th class="num"><button type="button" class="th-sort" data-sort="ytd" aria-sort="none">今年涨幅%</button></th>
+                        </tr>
+                    </thead>
+                    <tbody id="info-body"></tbody>
+                </table>
+            </div>
+            <div id="kline-grid" class="hist-grid"></div>
+        </section>
+    </main>
+
+    <script>
+        function etfFetch(input) { return fetch(input, { cache: 'no-store' }); }
+        const NAME_OVERRIDE = { '515180': '中证红利' };
+        const INVESTING_SLUG = { '511010': 'guotai-sse-deliverable-5-tb' };
+        const RANGE_LABEL = { all: '全部', year: '本年', month: '本月', custom: '自定义' };
+        const CN_DIGIT = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+        function yearSpanLabel(n) {
+            if (n === 2) return '两年';
+            if (n > 0 && n < 10) return CN_DIGIT[n] + '年';
+            if (n === 10) return '十年';
+            if (n > 10 && n < 20) return '十' + CN_DIGIT[n - 10] + '年';
+            if (n === 20) return '二十年';
+            return n + '年';
+        }
+
+        function rangeLabel(key) {
+            const years = /^(\d+)y$/.exec(key || '');
+            if (years) return yearSpanLabel(Number(years[1]));
+            return RANGE_LABEL[key] || '自定义';
+        }
+        const LINE_COLORS = [
+            'rgba(201, 168, 76, 0.95)',
+            'rgba(59, 138, 138, 0.95)',
+            'rgba(138, 180, 200, 0.95)',
+            'rgba(227, 193, 99, 0.9)',
+            'rgba(148, 120, 200, 0.9)',
+            'rgba(76, 175, 80, 0.85)',
+            'rgba(244, 67, 54, 0.75)',
+            'rgba(255, 152, 0, 0.85)',
+            'rgba(33, 150, 243, 0.85)',
+            'rgba(156, 39, 176, 0.8)'
+        ];
+
+        let infoItems = [];
+        let infoByCode = {};
+        let holdNames = {};
+        let barsByCode = {};
+        let week52ByCode = {};
+        let tableSortKey = '';
+        let tableSortDir = '';
+        let activeRange = 'year';
+        let loading = false;
+        const charts = {};
+        const chartSeries = {};
+        let fsSourceId = '';
+
+        function codesFromHold(payload) {
+            const items = payload && Array.isArray(payload.items) ? payload.items : [];
+            const codes = [];
+            const seen = new Set();
+            for (const it of items) {
+                const c = String(it.code || '').trim();
+                if (c && !seen.has(c)) {
+                    seen.add(c);
+                    codes.push(c);
+                }
+            }
+            return codes;
+        }
+
+        function namesFromHold(payload) {
+            const items = payload && Array.isArray(payload.items) ? payload.items : [];
+            const names = {};
+            for (const it of items) {
+                const c = String(it.code || '').trim();
+                const n = String(it.name || '').trim();
+                if (c && n) names[c] = NAME_OVERRIDE[c] || n;
+            }
+            return names;
+        }
+
+        function orderByHoldCodes(items, holdCodes) {
+            if (!holdCodes.length) return items;
+            const byCode = new Map(items.map((row) => [String(row.code || ''), row]));
+            const ordered = [];
+            const used = new Set();
+            for (const code of holdCodes) {
+                const row = byCode.get(code);
+                if (row) {
+                    ordered.push(row);
+                    used.add(code);
+                }
+            }
+            for (const row of items) {
+                const code = String(row.code || '');
+                if (code && !used.has(code)) ordered.push(row);
+            }
+            return ordered;
+        }
+
+        async function loadHoldCodes() {
+            try {
+                const r = await etfFetch('etf_hold.json');
+                if (!r.ok) return [];
+                const payload = await r.json();
+                holdNames = namesFromHold(payload);
+                return codesFromHold(payload);
+            } catch {
+                return [];
+            }
+        }
+
+        function ymd(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        function displayName(code) {
+            const row = infoByCode[code];
+            return NAME_OVERRIDE[code] || holdNames[code] || (row && row.name) || code;
+        }
+        function investingUrl(code) {
+            const slug = INVESTING_SLUG[code] || code;
+            return `https://cn.investing.com/etfs/${encodeURIComponent(slug)}`;
+        }
+        function xueqiuUrl(code) {
+            const exch = String(code).startsWith('1') ? 'SZ' : 'SH';
+            return `https://xueqiu.com/S/${exch}${code}`;
+        }
+        function openJumpDialog(code, label) {
+            const dlg = document.getElementById('jumpDialog');
+            document.getElementById('jumpDialogSub').textContent = label || code;
+            document.getElementById('jumpInvesting').href = investingUrl(code);
+            document.getElementById('jumpXueqiu').href = xueqiuUrl(code);
+            dlg.showModal();
+        }
+        function bindJumpDialog() {
+            const dlg = document.getElementById('jumpDialog');
+            const close = () => dlg.close();
+            document.getElementById('jumpDialogClose').addEventListener('click', close);
+            dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+            document.getElementById('jumpInvesting').addEventListener('click', close);
+            document.getElementById('jumpXueqiu').addEventListener('click', close);
+        }
+        function rejectGate() {
+            try { window.stop(); } catch { /* ignore */ }
+            try { window.close(); } catch { /* ignore */ }
+            window.location.href = '/closed.html';
+        }
+        function bindGate() {
+            const GATE_KEY = '10etf-gate-ok';
+            const GATE_TTL_MS = 24 * 60 * 60 * 1000;
+            const dlg = document.getElementById('gateDialog');
+            if (!dlg || dlg.dataset.bound === '1') return;
+            const okAt = Number(localStorage.getItem(GATE_KEY));
+            if (Number.isFinite(okAt) && (Date.now() - okAt) < GATE_TTL_MS) {
+                document.documentElement.classList.remove('gate-locked');
+                dlg.dataset.bound = '1';
+                return;
+            }
+            dlg.dataset.bound = '1';
+            document.documentElement.classList.add('gate-locked');
+            let confirmed = false;
+            let exiting = false;
+            const exitPage = () => {
+                if (confirmed || exiting) return;
+                exiting = true;
+                try { if (dlg.open) dlg.close(); } catch { /* ignore */ }
+                rejectGate();
+            };
+            window.__rejectGate = exitPage;
+            dlg.addEventListener('cancel', (e) => { e.preventDefault(); exitPage(); });
+            document.addEventListener('pointerdown', (e) => {
+                if (!dlg.open || confirmed || exiting) return;
+                const panel = dlg.querySelector('.gate-panel');
+                if (panel && !panel.contains(e.target)) exitPage();
+            }, true);
+            document.getElementById('gateConfirm').addEventListener('click', (e) => {
+                e.preventDefault();
+                confirmed = true;
+                localStorage.setItem(GATE_KEY, String(Date.now()));
+                document.documentElement.classList.remove('gate-locked');
+                dlg.close();
+            });
+            document.getElementById('gateReject').addEventListener('click', (e) => {
+                e.preventDefault();
+                exitPage();
+            });
+            try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+        }
+        bindGate();
+
+        function escapeHtml(s) {
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function rangeBounds(key) {
+            const now = new Date();
+            const end = ymd(now);
+            if (key === 'month') {
+                return { from: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`, to: end };
+            }
+            if (key === 'year') {
+                return { from: `${now.getFullYear()}-01-01`, to: end };
+            }
+            const years = /^(\d+)y$/.exec(key || '');
+            if (years) {
+                const n = Number(years[1]);
+                const s = new Date(now);
+                s.setFullYear(s.getFullYear() - n);
+                return { from: ymd(s), to: end };
+            }
+            return { from: '', to: '' };
+        }
+
+        const NUM_GROUP_KEY = '10etf-num-group';
+        const THEME_KEY = '10etf-theme';
+        let numGroup = localStorage.getItem(NUM_GROUP_KEY) === 'qian' ? 'qian' : 'wan';
+
+        function cssVar(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+        function applyChartDefaults() {
+            if (typeof Chart === 'undefined') return;
+            Chart.defaults.color = cssVar('--chart-muted');
+            Chart.defaults.borderColor = cssVar('--border');
+            Chart.defaults.font.family = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        }
+        function applyTheme(theme, { persist = true } = {}) {
+            const t = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.style.colorScheme = t;
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.content = t === 'light' ? '#f5f7fa' : '#0a0e17';
+            if (persist) localStorage.setItem(THEME_KEY, t);
+        }
+        function bindThemeToggle() {
+            applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark', { persist: false });
+            const btn = document.getElementById('themeToggle');
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+                applyTheme(next);
+                applyChartDefaults();
+                drawCharts();
+            });
+        }
+
+        function formatGrouped(n, fracDigits) {
+            if (!Number.isFinite(n)) return '—';
+            const size = numGroup === 'qian' ? 3 : 4;
+            const neg = n < 0;
+            const abs = Math.abs(n);
+            const s = fracDigits > 0 ? abs.toFixed(fracDigits) : String(Math.round(abs));
+            const [intRaw, frac] = s.split('.');
+            const parts = [];
+            for (let i = intRaw.length; i > 0; i -= size) {
+                parts.unshift(intRaw.slice(Math.max(0, i - size), i));
+            }
+            let out = parts.join(numGroup === 'qian' ? ',' : "'");
+            if (fracDigits > 0) out += '.' + frac;
+            return (neg ? '-' : '') + out;
+        }
+        function priceFmt(n) {
+            if (!Number.isFinite(n)) return '—';
+            return formatGrouped(n, 3);
+        }
+        function pctFmt(n) {
+            if (!Number.isFinite(n)) return '—';
+            return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+        }
+        function volFmt(n) {
+            if (!Number.isFinite(n)) return '—';
+            return formatGrouped(n, 0);
+        }
+
+        function syncNumToggle() {
+            document.querySelectorAll('.num-toggle button').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.group === numGroup);
+            });
+        }
+        function bindNumToggle() {
+            syncNumToggle();
+            document.querySelectorAll('.num-toggle button').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const g = btn.dataset.group;
+                    if (g !== 'wan' && g !== 'qian') return;
+                    numGroup = g;
+                    localStorage.setItem(NUM_GROUP_KEY, numGroup);
+                    syncNumToggle();
+                    renderInfoTable();
+                    drawCharts();
+                });
+            });
+        }
+
+        function filterRange() {
+            const from = document.getElementById('range-from').value;
+            const to = document.getElementById('range-to').value;
+            return { from, to };
+        }
+
+        function yearsForRange(from, to, years) {
+            const list = Array.isArray(years) ? years : [];
+            if (!from && !to) return list;
+            const startYear = from ? Number(from.slice(0, 4)) : Math.min(...list);
+            const endYear = to ? Number(to.slice(0, 4)) : Math.max(...list);
+            return list.filter((y) => y >= startYear && y <= endYear);
+        }
+
+        async function loadBarsForCode(code, from, to) {
+            const info = infoByCode[code];
+            if (!info || !info.rows) return [];
+            const cacheKey = `${code}|${from}|${to}`;
+            if (barsByCode[cacheKey]) return barsByCode[cacheKey];
+            const years = yearsForRange(from, to, info.years);
+            const chunks = await Promise.all(years.map(async (year) => {
+                try {
+                    const r = await etfFetch(`kline/${year}/${code}.json`, { revision: info.end || '' });
+                    if (!r.ok) return [];
+                    const data = await r.json();
+                    return Array.isArray(data.items) ? data.items : [];
+                } catch {
+                    return [];
+                }
+            }));
+            let bars = chunks.flat();
+            bars.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+            if (from) bars = bars.filter((b) => b.date >= from);
+            if (to) bars = bars.filter((b) => b.date <= to);
+            barsByCode[cacheKey] = bars;
+            return bars;
+        }
+
+        function fillOf(border) {
+            return border.replace(/[\d.]+\)$/, '0.12)');
+        }
+
+        function screenTier() {
+            const w = window.innerWidth;
+            if (w <= 640) return 'sm';
+            if (w <= 1024) return 'md';
+            return 'lg';
+        }
+
+        function drawLine(canvasId, bars, opts) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const dates = bars.map((b) => b.date);
+            const values = bars.map((b) => Number(b.close));
+            if (canvasId !== 'chart-fs') {
+                chartSeries[canvasId] = { bars, opts };
+            }
+            if (charts[canvasId]) charts[canvasId].destroy();
+            const tier = screenTier();
+            const fs = canvasId === 'chart-fs';
+            charts[canvasId] = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        data: values.map((v) => (Number.isFinite(v) ? v : null)),
+                        borderColor: opts.color,
+                        backgroundColor: fillOf(opts.color),
+                        fill: true,
+                        tension: 0.2,
+                        spanGaps: true,
+                        pointRadius: dates.length <= 2 ? 4 : (fs ? 2 : 0),
+                        pointHoverRadius: 5,
+                        borderWidth: fs ? 2.5 : 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: !fs,
+                    aspectRatio: tier === 'sm' ? 1.7 : (tier === 'md' ? 2.1 : 2.6),
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => items[0] && items[0].label ? items[0].label : '',
+                                label: (ctx) => {
+                                    const bar = bars[ctx.dataIndex];
+                                    if (!bar) return '';
+                                    return [
+                                        `收 ${priceFmt(Number(bar.close))}`,
+                                        `开 ${priceFmt(Number(bar.open))}`,
+                                        `高 ${priceFmt(Number(bar.high))}`,
+                                        `低 ${priceFmt(Number(bar.low))}`,
+                                        `量 ${volFmt(Number(bar.volume))}`
+                                    ];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: cssVar('--chart-muted'), maxRotation: 0, autoSkip: true, font: { size: fs ? 12 : 10 } },
+                            grid: { color: cssVar('--chart-grid') }
+                        },
+                        y: {
+                            ticks: {
+                                color: cssVar('--chart-muted'),
+                                font: { size: fs ? 12 : 10 },
+                                callback: (v) => priceFmt(Number(v))
+                            },
+                            grid: { color: cssVar('--chart-grid') }
+                        }
+                    }
+                }
+            });
+        }
+
+        function openChartFs(canvasId) {
+            const d = chartSeries[canvasId];
+            if (!d) return;
+            fsSourceId = canvasId;
+            const box = document.querySelector(`.chart-fs-btn[data-canvas="${canvasId}"]`)?.closest('.chart-container');
+            const titleEl = box?.querySelector('.chart-head .etf-jump');
+            const metaEl = box?.querySelector('.chart-head .meta');
+            document.getElementById('chartFsTitle').textContent = titleEl?.textContent.trim() || '全屏查看';
+            document.getElementById('chartFsMeta').textContent = metaEl?.textContent.trim() || '';
+            const dlg = document.getElementById('chartFsDialog');
+            dlg.showModal();
+            window.requestAnimationFrame(() => drawLine('chart-fs', d.bars, d.opts));
+        }
+
+        function bindChartFs() {
+            const dlg = document.getElementById('chartFsDialog');
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.chart-fs-btn');
+                if (btn) openChartFs(btn.dataset.canvas || '');
+            });
+            document.getElementById('chartFsClose').addEventListener('click', () => dlg.close());
+            dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+            dlg.addEventListener('close', () => {
+                if (charts['chart-fs']) {
+                    charts['chart-fs'].destroy();
+                    delete charts['chart-fs'];
+                }
+                fsSourceId = '';
+            });
+        }
+
+        function buildGrid() {
+            const grid = document.getElementById('kline-grid');
+            grid.innerHTML = infoItems.map((row, i) => {
+                const code = row.code;
+                const label = `${displayName(code)}[${code}]`;
+                return `
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-${code}" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <button type="button" class="etf-jump" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}" title="选择打开英为财情或雪球">${escapeHtml(label)}</button>
+                        <span class="meta" id="meta-${code}">—</span>
+                    </div>
+                    <canvas id="chart-${code}"></canvas>
+                </div>`;
+            }).join('');
+        }
+
+        function addDaysYmd(s, days) {
+            const d = new Date(`${s}T00:00:00`);
+            if (Number.isNaN(d.getTime())) return '';
+            d.setDate(d.getDate() + days);
+            return ymd(d);
+        }
+
+        function ytdPct(bars) {
+            if (!Array.isArray(bars) || !bars.length) return NaN;
+            const last = bars[bars.length - 1];
+            const end = String(last.date || '');
+            const year = end.slice(0, 4);
+            if (!/^\d{4}$/.test(year)) return NaN;
+            const start = `${year}-01-01`;
+            const close = Number(last.close);
+            if (!(close > 0)) return NaN;
+            let base = NaN;
+            for (let i = bars.length - 1; i >= 0; i--) {
+                const d = String(bars[i].date || '');
+                if (d < start) {
+                    const c = Number(bars[i].close);
+                    if (c > 0) base = c;
+                    break;
+                }
+            }
+            if (!(base > 0)) {
+                for (const b of bars) {
+                    const d = String(b.date || '');
+                    if (d >= start && d < end) {
+                        const c = Number(b.close);
+                        if (c > 0) {
+                            base = c;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!(base > 0)) return NaN;
+            return ((close - base) / base) * 100;
+        }
+
+        function week52Pct(used, close) {
+            if (!Array.isArray(used) || used.length < 2 || !(close > 0)) return NaN;
+            const end = String(used[used.length - 1].date || '');
+            let base = NaN;
+            for (const b of used) {
+                if (String(b.date || '') >= end) break;
+                const c = Number(b.close);
+                if (c > 0) {
+                    base = c;
+                    break;
+                }
+            }
+            if (!(base > 0)) return NaN;
+            return ((close - base) / base) * 100;
+        }
+
+        function week52Stats(bars) {
+            const ytd = ytdPct(bars);
+            if (!Array.isArray(bars) || !bars.length) return { ytd, pct52: NaN };
+            const last = bars[bars.length - 1];
+            const end = String(last.date || '');
+            const from = addDaysYmd(end, -365);
+            const window = from ? bars.filter((b) => String(b.date) >= from) : bars;
+            const used = window.length ? window : bars;
+            const close = Number(last.close);
+            const pct52 = week52Pct(used, close);
+            let lo = Infinity;
+            let hi = -Infinity;
+            for (const b of used) {
+                const low = Number(b.low);
+                const high = Number(b.high);
+                const c = Number(b.close);
+                if (Number.isFinite(low)) lo = Math.min(lo, low);
+                if (Number.isFinite(high)) hi = Math.max(hi, high);
+                if (!Number.isFinite(low) && Number.isFinite(c)) lo = Math.min(lo, c);
+                if (!Number.isFinite(high) && Number.isFinite(c)) hi = Math.max(hi, c);
+            }
+            if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return { ytd, pct52 };
+            const span = hi - lo;
+            const pos = span > 0 && Number.isFinite(close) ? (close - lo) / span : (Number.isFinite(close) ? 1 : NaN);
+            return { close, lo, hi, pos, ytd, pct52, from: used[0] && used[0].date, to: end, bars: used.length };
+        }
+
+        function week52Cell(stats) {
+            if (!stats || !Number.isFinite(stats.pos)) {
+                return '<div class="wk52"><span class="wk52-meta">—</span></div>';
+            }
+            const pct = Math.max(0, Math.min(100, stats.pos * 100));
+            const pctText = pct.toFixed(1) + '%';
+            const title = `最新 ${priceFmt(stats.close)}（${pctText}） · 低 ${priceFmt(stats.lo)} · 高 ${priceFmt(stats.hi)}`;
+            return `
+                <div class="wk52" title="${escapeHtml(title)}">
+                    <div class="wk52-meta">
+                        <span class="wk52-lo">${priceFmt(stats.lo)}</span>
+                        <div class="wk52-track">
+                            <div class="wk52-fill" style="width:${pct.toFixed(1)}%"></div>
+                            <span class="wk52-mark" style="left:${pct.toFixed(1)}%"></span>
+                        </div>
+                        <span class="wk52-hi">${priceFmt(stats.hi)}</span>
+                    </div>
+                    <span class="wk52-now">${priceFmt(stats.close)} (${pctText})</span>
+                </div>`;
+        }
+
+        function pctCell(pct) {
+            if (!Number.isFinite(pct)) return '—';
+            const cls = pct > 0 ? 'pct-up' : (pct < 0 ? 'pct-down-num' : '');
+            return `<span class="${cls}">${pctFmt(pct)}</span>`;
+        }
+
+        function week52Value(code) {
+            const stats = week52ByCode[code];
+            const pos = stats && stats.pos;
+            if (!Number.isFinite(pos)) return NaN;
+            return Math.max(0, Math.min(100, pos * 100));
+        }
+
+        function week52PctValue(code) {
+            const stats = week52ByCode[code];
+            const pct = stats && stats.pct52;
+            return Number.isFinite(pct) ? pct : NaN;
+        }
+
+        function ytdValue(code) {
+            const stats = week52ByCode[code];
+            const pct = stats && stats.ytd;
+            return Number.isFinite(pct) ? pct : NaN;
+        }
+
+        function sortValue(code) {
+            if (tableSortKey === 'week52') return week52Value(code);
+            if (tableSortKey === 'week52pct') return week52PctValue(code);
+            if (tableSortKey === 'ytd') return ytdValue(code);
+            return NaN;
+        }
+
+        function sortedInfoItems() {
+            if (tableSortDir !== 'asc' && tableSortDir !== 'desc') return infoItems;
+            const dir = tableSortDir === 'asc' ? 1 : -1;
+            return [...infoItems].sort((a, b) => {
+                const av = sortValue(a.code);
+                const bv = sortValue(b.code);
+                const fa = Number.isFinite(av);
+                const fb = Number.isFinite(bv);
+                if (!fa && !fb) return 0;
+                if (!fa) return 1;
+                if (!fb) return -1;
+                return (av - bv) * dir;
+            });
+        }
+
+        function syncSortHeaders() {
+            document.querySelectorAll('.info-table .th-sort').forEach((btn) => {
+                btn.classList.remove('sort-asc', 'sort-desc');
+                const active = btn.dataset.sort === tableSortKey && (tableSortDir === 'asc' || tableSortDir === 'desc');
+                if (active) {
+                    btn.classList.add(`sort-${tableSortDir}`);
+                    btn.setAttribute('aria-sort', tableSortDir === 'asc' ? 'ascending' : 'descending');
+                } else {
+                    btn.setAttribute('aria-sort', 'none');
+                }
+            });
+        }
+
+        function sortInfo(key) {
+            if (tableSortKey === key) {
+                tableSortDir = tableSortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                tableSortKey = key;
+                tableSortDir = 'asc';
+            }
+            renderInfoTable();
+        }
+
+        function renderInfoTable() {
+            const body = document.getElementById('info-body');
+            body.innerHTML = sortedInfoItems().map((row) => {
+                const stats = week52ByCode[row.code];
+                return `
+                <tr>
+                    <td class="mono">${escapeHtml(row.code)}</td>
+                    <td>${escapeHtml(displayName(row.code))}</td>
+                    <td>${week52Cell(stats)}</td>
+                    <td class="num">${pctCell(week52PctValue(row.code))}</td>
+                    <td class="num">${pctCell(ytdValue(row.code))}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('info-wrap').hidden = !infoItems.length;
+            syncSortHeaders();
+        }
+
+        function tableBarsFrom(end) {
+            const from52 = addDaysYmd(end, -365) || '';
+            const year = Number(String(end).slice(0, 4));
+            const fromYtd = Number.isFinite(year) ? `${year - 1}-12-01` : '';
+            if (from52 && fromYtd) return from52 < fromYtd ? from52 : fromYtd;
+            return from52 || fromYtd;
+        }
+
+        async function loadWeek52Table() {
+            await Promise.all(infoItems.map(async (row) => {
+                const end = row.end || ymd(new Date());
+                const bars = await loadBarsForCode(row.code, tableBarsFrom(end), end);
+                week52ByCode[row.code] = week52Stats(bars);
+            }));
+            renderInfoTable();
+        }
+
+        async function drawCharts() {
+            if (loading || !infoItems.length) return;
+            const { from, to } = filterRange();
+            (document.getElementById('nav-range') || document.createElement('span')).textContent = rangeLabel(activeRange);
+            await Promise.all(infoItems.map(async (row, i) => {
+                const code = row.code;
+                const bars = await loadBarsForCode(code, from, to);
+                const last = bars.length ? Number(bars[bars.length - 1].close) : NaN;
+                const first = bars.length ? Number(bars[0].close) : NaN;
+                const rangePct = first > 0 && Number.isFinite(first) && Number.isFinite(last)
+                    ? ((last - first) / first) * 100
+                    : NaN;
+                const meta = document.getElementById(`meta-${code}`);
+                if (meta) {
+                    meta.textContent = bars.length
+                        ? `${priceFmt(last)} · ${pctFmt(rangePct)}`
+                        : '无数据';
+                }
+                drawLine(`chart-${code}`, bars, { color: LINE_COLORS[i % LINE_COLORS.length] });
+            }));
+        }
+
+        function closeYearMenu() {
+            const menu = document.getElementById('range-years-menu');
+            const btn = document.getElementById('range-years-btn');
+            if (!menu || !btn) return;
+            menu.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+        }
+
+        function syncYearSelect(key) {
+            const btn = document.getElementById('range-years-btn');
+            const menu = document.getElementById('range-years-menu');
+            if (!btn || !menu) return;
+            const years = /^(\d+)y$/.exec(key || '');
+            const n = years ? Number(years[1]) : 0;
+            btn.classList.toggle('active', n >= 1 && n <= 20);
+            btn.textContent = n ? yearSpanLabel(n) : '一年';
+            menu.querySelectorAll('button').forEach((item) => {
+                item.setAttribute('aria-selected', item.dataset.years === String(n) ? 'true' : 'false');
+            });
+            if (!n) closeYearMenu();
+        }
+
+        function setRange(key, { syncInputs = true } = {}) {
+            activeRange = key;
+            document.querySelectorAll('.range-btn').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.range === key);
+            });
+            syncYearSelect(key);
+            if (syncInputs) {
+                const b = rangeBounds(key);
+                document.getElementById('range-from').value = b.from;
+                document.getElementById('range-to').value = b.to;
+            }
+            barsByCode = {};
+            drawCharts();
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            bindGate();
+            applyChartDefaults();
+            bindNumToggle();
+            bindThemeToggle();
+            bindJumpDialog();
+            bindChartFs();
+
+            document.getElementById('kline-grid').addEventListener('click', (e) => {
+                const jump = e.target.closest('.etf-jump');
+                if (!jump) return;
+                openJumpDialog(jump.dataset.code || '', jump.dataset.label || jump.textContent);
+            });
+
+            document.querySelectorAll('.info-table .th-sort').forEach((btn) => {
+                btn.addEventListener('click', () => sortInfo(btn.dataset.sort || ''));
+            });
+
+            document.querySelectorAll('.range-btn[data-range]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    closeYearMenu();
+                    setRange(btn.dataset.range);
+                });
+            });
+            const yearBtn = document.getElementById('range-years-btn');
+            const yearMenu = document.getElementById('range-years-menu');
+            yearMenu.innerHTML = Array.from({ length: 20 }, (_, i) => {
+                const n = i + 1;
+                return `<button type="button" role="option" data-years="${n}">${yearSpanLabel(n)}</button>`;
+            }).join('');
+            yearBtn.addEventListener('click', () => {
+                const open = yearMenu.hidden;
+                yearMenu.hidden = !open;
+                yearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            yearMenu.addEventListener('click', (e) => {
+                const item = e.target.closest('button[data-years]');
+                if (!item) return;
+                const n = Number(item.dataset.years);
+                if (n >= 1 && n <= 20) setRange(n + 'y');
+                closeYearMenu();
+            });
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.range-year')) closeYearMenu();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeYearMenu();
+            });
+            const fromEl = document.getElementById('range-from');
+            const toEl = document.getElementById('range-to');
+            const onCustom = () => {
+                activeRange = 'custom';
+                document.querySelectorAll('.range-btn').forEach((b) => b.classList.remove('active'));
+                syncYearSelect('custom');
+                barsByCode = {};
+                drawCharts();
+            };
+            fromEl.addEventListener('change', onCustom);
+            toEl.addEventListener('change', onCustom);
+
+            let info = null;
+            try {
+                const r = await etfFetch('kline/info.json');
+                if (r.ok) info = await r.json();
+            } catch { /* ignore */ }
+
+            const empty = document.getElementById('kline-empty');
+            if (!info || !Array.isArray(info.items) || !info.items.length) {
+                empty.hidden = false;
+                return;
+            }
+
+            infoItems = info.items.filter((row) => row && row.code);
+            const holdCodes = await loadHoldCodes();
+            infoItems = orderByHoldCodes(infoItems, holdCodes);
+            infoByCode = Object.fromEntries(infoItems.map((row) => [row.code, row]));
+            const fetched = document.getElementById('nav-fetched');
+            if (fetched) fetched.textContent = info.fetched_at || '—';
+            empty.hidden = true;
+            renderInfoTable();
+            buildGrid();
+            loading = false;
+            setRange('year');
+            loadWeek52Table();
+        });
+    
+        openJumpDialog = function () {};
+        bindJumpDialog = function () {};
+        bindChartFs = function () {};
+        openChartFs = function () {};
+</script>
+</body>
+</html>

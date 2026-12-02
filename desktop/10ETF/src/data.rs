@@ -22,6 +22,7 @@ pub struct KlineBar {
     pub high: f64,
     pub low: f64,
     pub close: f64,
+    #[allow(dead_code)]
     pub dps: f64,
 }
 

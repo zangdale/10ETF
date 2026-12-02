@@ -1,35 +1,37 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
-    /// 项目根目录：存放 index.html / history.html / kline.html / backtest.html 等页面
-    pub root_dir: PathBuf,
-    /// etf_hold.json 与 etf_hold/ 所在目录（通常等于 root_dir）
+    /// etf_hold.json 与 etf_hold/ 所在目录
     pub etf_hold_dir: PathBuf,
     /// kline/ 目录（内含 info.json 与按年的 code.json）
     pub kline_dir: PathBuf,
-    /// 本地静态服务端口
+    /// 旧配置里的端口，UDS 服务不使用
+    #[serde(default = "default_port")]
     pub port: u16,
+}
+
+fn default_port() -> u16 {
+    18765
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
-        let root = default_root_dir();
+        let (hold, kline) = discover_data_dirs();
         Self {
-            etf_hold_dir: root.clone(),
-            kline_dir: root.join("kline"),
-            root_dir: root,
-            port: 18765,
+            etf_hold_dir: hold,
+            kline_dir: kline,
+            port: default_port(),
         }
     }
 }
 
 impl AppConfig {
     pub fn load() -> Self {
-        let path = config_path();
+        let path = config_file();
         match fs::read_to_string(&path) {
             Ok(text) => match serde_json::from_str::<AppConfig>(&text) {
                 Ok(mut cfg) => {
@@ -46,7 +48,7 @@ impl AppConfig {
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
-        let path = config_path();
+        let path = config_file();
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -57,16 +59,14 @@ impl AppConfig {
 
     pub fn normalize(&mut self) {
         if self.port == 0 {
-            self.port = 18765;
+            self.port = default_port();
         }
-        if self.root_dir.as_os_str().is_empty() {
-            self.root_dir = default_root_dir();
-        }
+        let (hold, kline) = discover_data_dirs();
         if self.etf_hold_dir.as_os_str().is_empty() {
-            self.etf_hold_dir = self.root_dir.clone();
+            self.etf_hold_dir = hold;
         }
         if self.kline_dir.as_os_str().is_empty() {
-            self.kline_dir = self.root_dir.join("kline");
+            self.kline_dir = kline;
         }
     }
 
@@ -83,15 +83,19 @@ impl AppConfig {
     }
 }
 
-fn config_path() -> PathBuf {
+pub fn config_file() -> PathBuf {
+    if let Ok(path) = std::env::var("TEN_ETF_CONFIG") {
+        if !path.is_empty() {
+            return PathBuf::from(path);
+        }
+    }
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("10ETF")
         .join("config.json")
 }
 
-fn default_root_dir() -> PathBuf {
-    // desktop/10ETF -> desktop -> 10ETF 仓库根
+fn discover_data_dirs() -> (PathBuf, PathBuf) {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -107,19 +111,11 @@ fn default_root_dir() -> PathBuf {
         candidates.push(cwd.join("../.."));
     }
     for c in candidates {
-        if let Ok(resolved) = c.canonicalize() {
-            if looks_like_root(&resolved) {
-                return resolved;
-            }
-        } else if looks_like_root(&c) {
-            return c;
+        let resolved = c.canonicalize().unwrap_or(c);
+        if resolved.join("etf_hold.json").is_file() && resolved.join("kline").join("info.json").is_file() {
+            return (resolved.clone(), resolved.join("kline"));
         }
     }
-    PathBuf::from(".")
-}
-
-fn looks_like_root(path: &Path) -> bool {
-    path.join("index.html").is_file()
-        && path.join("etf_hold.json").is_file()
-        && path.join("kline").join("info.json").is_file()
+    let fallback = PathBuf::from(".");
+    (fallback.clone(), fallback.join("kline"))
 }

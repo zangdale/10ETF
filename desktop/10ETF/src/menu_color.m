@@ -478,39 +478,52 @@ void etfSetDockVisible(int visible) {
 	}
 }
 
-int etfPickFolder(const char *start, char *out, size_t out_len) {
-	if (out == NULL || out_len == 0) {
-		return 0;
+static void etfConfigureFolderPanel(NSOpenPanel *panel, NSString *startPath) {
+	panel.canChooseFiles = NO;
+	panel.canChooseDirectories = YES;
+	panel.allowsMultipleSelection = NO;
+	panel.canCreateDirectories = YES;
+	panel.prompt = @"选择";
+	panel.message = @"选择文件夹";
+	if (startPath.length == 0) {
+		return;
 	}
-	out[0] = 0;
-	@autoreleasepool {
+	BOOL isDir = NO;
+	NSString *dir = startPath;
+	if ([[NSFileManager defaultManager] fileExistsAtPath:startPath isDirectory:&isDir] && !isDir) {
+		dir = startPath.stringByDeletingLastPathComponent;
+	}
+	panel.directoryURL = [NSURL fileURLWithPath:dir];
+}
+
+static void etfActivateForPanel(void) {
+	if (NSApp == nil) {
+		return;
+	}
+	if (@available(macOS 14.0, *)) {
+		[NSApp activate];
+	} else {
+		[NSApp activateIgnoringOtherApps:YES];
+	}
+}
+
+typedef void (*EtfPickCallback)(const char *path, void *ctx);
+
+// 页面请求跑在主线程上。这里只把窗口排进主队列，调用方立刻返回，避免和主线程互相等待。
+void etfPickFolderAsync(const char *start, EtfPickCallback callback, void *ctx) {
+	NSString *startPath = (start != NULL && start[0] != 0) ? [NSString stringWithUTF8String:start] : nil;
+	dispatch_async(dispatch_get_main_queue(), ^{
 		NSOpenPanel *panel = [NSOpenPanel openPanel];
-		panel.canChooseFiles = NO;
-		panel.canChooseDirectories = YES;
-		panel.allowsMultipleSelection = NO;
-		panel.canCreateDirectories = YES;
-		panel.prompt = @"选择";
-		panel.message = @"选择文件夹";
-		if (start != NULL && start[0] != 0) {
-			NSString *startPath = [NSString stringWithUTF8String:start];
-			if (startPath != nil) {
-				BOOL isDir = NO;
-				NSString *dir = startPath;
-				if ([[NSFileManager defaultManager] fileExistsAtPath:startPath isDirectory:&isDir] && !isDir) {
-					dir = startPath.stringByDeletingLastPathComponent;
-				}
-				panel.directoryURL = [NSURL fileURLWithPath:dir];
+		etfConfigureFolderPanel(panel, startPath);
+		etfActivateForPanel();
+		[panel beginWithCompletionHandler:^(NSModalResponse response) {
+			const char *utf8 = NULL;
+			if (response == NSModalResponseOK) {
+				utf8 = panel.URL.path.UTF8String;
 			}
-		}
-		if ([panel runModal] != NSModalResponseOK) {
-			return 0;
-		}
-		const char *utf8 = panel.URL.path.UTF8String;
-		if (utf8 == NULL) {
-			return 0;
-		}
-		strncpy(out, utf8, out_len - 1);
-		out[out_len - 1] = 0;
-		return 1;
-	}
+			if (callback != NULL) {
+				callback(utf8, ctx);
+			}
+		}];
+	});
 }

@@ -47,7 +47,26 @@ pub struct AppState {
 
 impl Global for AppState {}
 
+#[derive(Clone)]
+pub struct QuoteFeed {
+    quotes: Arc<Mutex<Vec<QuoteRow>>>,
+    status: Arc<Mutex<String>>,
+}
+
+impl QuoteFeed {
+    pub fn snapshot(&self) -> (String, Vec<QuoteRow>) {
+        (self.status.lock().clone(), self.quotes.lock().clone())
+    }
+}
+
 impl AppState {
+    pub fn feed(&self) -> QuoteFeed {
+        QuoteFeed {
+            quotes: Arc::clone(&self.quotes),
+            status: Arc::clone(&self.status),
+        }
+    }
+
     pub fn quotes(&self) -> Vec<QuoteRow> {
         self.quotes.lock().clone()
     }
@@ -73,10 +92,6 @@ impl AppState {
             );
         }
         tip
-    }
-
-    pub fn update_config(&self, cfg: AppConfig) {
-        *self.config.lock() = cfg;
     }
 }
 
@@ -474,7 +489,8 @@ fn bars_for_kdj(
     code: &str,
     cache: &mut HashMap<String, Vec<crate::data::KlineBar>>,
 ) -> anyhow::Result<Vec<crate::data::KlineBar>> {
-    if let Some(cached) = cache.get(code) {
+    let key = format!("{}|{code}", cfg.kline_dir.display());
+    if let Some(cached) = cache.get(&key) {
         if cached.len() >= KDJ_PERIOD {
             return Ok(cached.clone());
         }
@@ -494,7 +510,7 @@ fn bars_for_kdj(
     if bars.is_empty() {
         anyhow::bail!("无 K 线");
     }
-    cache.insert(code.to_string(), bars.clone());
+    cache.insert(key, bars.clone());
     Ok(bars)
 }
 

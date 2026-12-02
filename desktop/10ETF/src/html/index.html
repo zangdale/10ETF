@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="10etf-desktop" content="holdings">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>持仓</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0e17; --panel:#111827; --line:#1e2d45; --text:#e8edf5; --muted:#8896ab; --gold:#c9a84c; --red:#f44336; --green:#4caf50; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+main { padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+h2 { margin: 0; color: var(--gold); font-size: 14px; font-weight: 600; }
+.sub { margin: 0; color: var(--muted); font-size: 12px; }
+.msg { color: var(--gold); margin: 0; }
+.msg:empty { display: none; }
+.cards { display: flex; gap: 8px; flex-wrap: wrap; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; gap: 16px; }
+.card div { display: flex; flex-direction: column; gap: 4px; min-width: 88px; }
+.card div > span:first-child { color: var(--muted); font-size: 12px; }
+.pos { color: var(--red); }
+.neg { color: var(--green); }
+.bar { display: flex; align-items: center; gap: 8px; }
+.bar .name { width: 88px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .track { flex: 1; height: 8px; border-radius: 6px; background: #1a2234; }
+.bar .fill { height: 100%; border-radius: 6px; background: var(--gold); }
+.bar .pct { width: 52px; font-size: 12px; text-align: right; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { color: var(--muted); font-weight: 500; cursor: pointer; position: sticky; top: 0; background: var(--bg); }
+tr:nth-child(even) td { background: var(--panel); }
+button.link { background: none; border: 0; color: var(--gold); padding: 0; cursor: pointer; font: inherit; }
+a.name { color: var(--text); text-decoration: none; }
+a.name:hover { color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+    <h2>账户摘要</h2>
+    <p class="msg" id="msg"></p>
+    <p class="sub" id="updated"></p>
+    <div class="cards" id="cards"></div>
+    <h2>权重分布</h2>
+    <p class="sub">仓位% = 市值 ÷ 市值合计</p>
+    <div id="weights"></div>
+    <h2>持仓明细</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th data-key="code">代码</th>
+                    <th data-key="name">名称</th>
+                    <th data-key="amount">持仓</th>
+                    <th data-key="price">现价</th>
+                    <th data-key="value">市值¥</th>
+                    <th data-key="cost">成本</th>
+                    <th data-key="costValue">成本合计¥</th>
+                    <th data-key="pnl">浮动盈亏¥</th>
+                    <th data-key="pct">浮动盈亏%</th>
+                    <th data-key="weight">仓位%</th>
+                    <th data-key="dayPct">今日涨幅</th>
+                    <th data-key="dayPnl">今日盈利</th>
+                </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+</main>
+<script>
+let snap = null;
+let quotes = {};
+let quoteStatus = "";
+let sortKey = "value";
+let sortAsc = false;
+
+function money(n) { return Number(n || 0).toFixed(2); }
+function pctText(n) { const v = Number(n || 0); return (v > 0 ? "+" : "") + v.toFixed(2) + "%"; }
+function cls(n) { return n > 0 ? "pos" : n < 0 ? "neg" : ""; }
+function signed(text, n) { return '<span class="' + cls(n) + '">' + text + "</span>"; }
+
+function parseHold(raw) {
+    const items = (raw.items || []).map((it) => {
+        const amount = Number(it.amount || 0);
+        const cost = Number(it.cost || 0);
+        const price = Number(it.price || 0);
+        const costValue = it.cost_value == null ? amount * cost : Number(it.cost_value);
+        const mv = Number(it.market_value);
+        const marketValue = mv > 0 ? mv : amount * price;
+        const pnl = marketValue - costValue;
+        const pnlPct = cost > 0 ? ((price - cost) / cost) * 100 : 0;
+        return { code: String(it.code || ""), name: String(it.name || ""), amount, cost, price, costValue, marketValue, pnl, pnlPct, weight: 0 };
+    });
+    const mvSum = items.reduce((s, r) => s + r.marketValue, 0);
+    for (const row of items) row.weight = mvSum > 0 ? (row.marketValue / mvSum) * 100 : 0;
+    const costSum = items.reduce((s, r) => s + r.costValue, 0);
+    return {
+        fetchedAt: raw.fetched_at || "",
+        date: raw.date || "",
+        total: Number(raw.total || 0),
+        floatProfit: Number(raw.float_profit || 0),
+        totalValue: raw.total_value == null ? mvSum : Number(raw.total_value),
+        available: Number(raw.available || 0),
+        costSum,
+        items
+    };
+}
+
+function quoteOf(code) { return quotes[code] || null; }
+
+function liveValue(row, q) {
+    const price = q && Number(q.price) > 0 ? Number(q.price) : null;
+    return price == null ? row.marketValue : row.amount * price;
+}
+
+function dayMove(row, q) {
+    if (!q || q.pct == null || !Number.isFinite(Number(q.pct))) return [null, null];
+    const pct = Number(q.pct);
+    const ratio = pct / 100;
+    if (Math.abs(1 + ratio) < 1e-9) return [pct, null];
+    return [pct, liveValue(row, q) * ratio / (1 + ratio)];
+}
+
+function xueqiu(code) {
+    const exch = code.startsWith("1") ? "SZ" : "SH";
+    return "https://xueqiu.com/S/" + exch + code;
+}
+
+function card(label, html) {
+    return "<div><span>" + label + "</span>" + html + "</div>";
+}
+
+function compare(a, b) {
+    const av = valueOf(a);
+    const bv = valueOf(b);
+    let ord = 0;
+    if (av == null && bv == null) ord = 0;
+    else if (av == null) ord = -1;
+    else if (bv == null) ord = 1;
+    else if (typeof av === "string") ord = av.localeCompare(bv, "zh");
+    else ord = av < bv ? -1 : av > bv ? 1 : 0;
+    return sortAsc ? ord : -ord;
+}
+
+function valueOf(row) {
+    const q = quoteOf(row.code);
+    const [dayPct, dayPnl] = dayMove(row, q);
+    switch (sortKey) {
+        case "code": return row.code;
+        case "name": return row.name;
+        case "amount": return row.amount;
+        case "price": return row.price;
+        case "value": return row.marketValue;
+        case "cost": return row.cost;
+        case "costValue": return row.costValue;
+        case "pnl": return row.pnl;
+        case "pct": return row.pnlPct;
+        case "weight": return row.weight;
+        case "dayPct": return dayPct;
+        case "dayPnl": return dayPnl;
+        default: return row.marketValue;
+    }
+}
+
+function render() {
+    if (!snap) return;
+    const updated = snap.fetchedAt || snap.date || "—";
+    document.getElementById("updated").textContent = "更新 " + updated + (quoteStatus ? " · 行情 " + quoteStatus : "");
+    const pnlPct = snap.costSum > 0 ? snap.floatProfit / snap.costSum * 100 : 0;
+    let todayPnl = 0;
+    let todayPrev = 0;
+    let anyDay = false;
+    for (const row of snap.items) {
+        const q = quoteOf(row.code);
+        const [, day] = dayMove(row, q);
+        if (day == null) continue;
+        anyDay = true;
+        const value = liveValue(row, q);
+        todayPnl += day;
+        todayPrev += value - day;
+    }
+    const todayPct = todayPrev > 0 ? todayPnl / todayPrev * 100 : null;
+    document.getElementById("cards").innerHTML =
+        '<div class="card">' + card("总资产", money(snap.total)) + card("总市值", money(snap.totalValue)) + "</div>" +
+        '<div class="card">' + card("成本", money(snap.costSum)) + "</div>" +
+        '<div class="card">' + card("浮动盈亏", signed(money(snap.floatProfit), snap.floatProfit)) + card("盈亏比例", signed(pctText(pnlPct), pnlPct)) + "</div>" +
+        '<div class="card">' + card("可用资金", money(snap.available)) + "</div>" +
+        '<div class="card">' + card("今日盈亏", anyDay ? signed(money(todayPnl), todayPnl) : "—") + card("今日涨幅", todayPct == null ? "—" : signed(pctText(todayPct), todayPct)) + "</div>";
+
+    const weights = snap.items.slice().sort((a, b) => b.weight - a.weight);
+    document.getElementById("weights").innerHTML = weights.map((row) => {
+        const width = Math.max(row.weight, 0);
+        return '<div class="bar"><div class="name">' + escapeHtml(row.name) + '</div><div class="track"><div class="fill" style="width:' + Math.min(width, 100) + '%"></div></div><div class="pct">' + row.weight.toFixed(1) + "%</div></div>";
+    }).join("");
+
+    document.querySelectorAll("th[data-key]").forEach((th) => {
+        const key = th.dataset.key;
+        const base = th.dataset.label || th.textContent.replace(/[▲▼]$/, "");
+        th.dataset.label = base;
+        th.textContent = base + (key === sortKey ? (sortAsc ? "▲" : "▼") : "");
+    });
+
+    const rows = snap.items.slice().sort(compare);
+    document.getElementById("rows").innerHTML = rows.map((row) => {
+        const q = quoteOf(row.code);
+        const [dayPct, dayPnl] = dayMove(row, q);
+        return "<tr>" +
+            '<td><button type="button" class="link" data-copy="' + escapeHtml(row.code) + '">' + escapeHtml(row.code) + "</button></td>" +
+            '<td><a class="name" target="_blank" href="' + xueqiu(row.code) + '">' + escapeHtml(row.name) + "</a></td>" +
+            "<td>" + row.amount.toFixed(0) + "</td>" +
+            "<td>" + row.price.toFixed(3) + "</td>" +
+            "<td>" + money(row.marketValue) + "</td>" +
+            "<td>" + row.cost.toFixed(3) + "</td>" +
+            "<td>" + money(row.costValue) + "</td>" +
+            "<td>" + signed(money(row.pnl), row.pnl) + "</td>" +
+            "<td>" + signed(pctText(row.pnlPct), row.pnlPct) + "</td>" +
+            "<td>" + row.weight.toFixed(1) + "%</td>" +
+            "<td>" + (dayPct == null ? "—" : signed(pctText(dayPct), dayPct)) + "</td>" +
+            "<td>" + (dayPnl == null ? "—" : signed(money(dayPnl), dayPnl)) + "</td>" +
+            "</tr>";
+    }).join("");
+}
+
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+async function copyCode(code) {
+    const msg = document.getElementById("msg");
+    try {
+        await navigator.clipboard.writeText(code);
+    } catch (err) {
+        const area = document.createElement("textarea");
+        area.value = code;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+    }
+    msg.textContent = "已复制 " + code;
+}
+
+document.querySelector("thead").addEventListener("click", (ev) => {
+    const th = ev.target.closest("th[data-key]");
+    if (!th) return;
+    const key = th.dataset.key;
+    if (sortKey === key) sortAsc = !sortAsc;
+    else { sortKey = key; sortAsc = false; }
+    render();
+});
+
+document.getElementById("rows").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-copy]");
+    if (btn) copyCode(btn.dataset.copy);
+});
+
+async function loadHold() {
+    const msg = document.getElementById("msg");
+    try {
+        const res = await fetch("etf_hold.json");
+        if (!res.ok) throw new Error("missing");
+        snap = parseHold(await res.json());
+        msg.textContent = "";
+        render();
+    } catch (err) {
+        snap = null;
+        msg.textContent = "暂无 etf_hold.json，请先执行 make hold。";
+        document.getElementById("cards").innerHTML = "";
+        document.getElementById("weights").innerHTML = "";
+        document.getElementById("rows").innerHTML = "";
+        document.getElementById("updated").textContent = "";
+    }
+}
+
+async function loadQuotes() {
+    try {
+        const res = await fetch("api/quotes");
+        if (!res.ok) return;
+        const data = await res.json();
+        quoteStatus = data.status || "";
+        quotes = {};
+        for (const q of data.quotes || []) quotes[q.code] = q;
+        render();
+    } catch (err) {}
+}
+
+loadHold();
+loadQuotes();
+setInterval(loadQuotes, 5000);
+</script>
+</body>
+</html>

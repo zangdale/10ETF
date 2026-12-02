@@ -73,7 +73,7 @@ tray-build:
 	codesign --force --sign - 10ETF.app
 	@echo "已生成 10ETF.app"
 
-# Rust / gpui 菜单栏与原生页面（直接读本地 JSON）
+# Rust / gpui 菜单栏。窗口页面都是程序内 HTML，经 UDS 读取 etf_hold 与 kline。
 tray-rust:
 	cd desktop/10ETF && cargo run
 

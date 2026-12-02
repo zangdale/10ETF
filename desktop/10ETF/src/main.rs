@@ -1,18 +1,20 @@
-//! 10ETF tray + native GPUI pages.
+//! 10ETF tray + GPUI 窗口。页面由 WebView 加载 UDS 上的 HTML。
 
-mod backtest;
-mod chart;
 mod config;
 mod data;
-mod hold;
 mod icon;
 mod quotes;
+mod server;
 mod ui;
+mod webview;
+
+use std::sync::Arc;
 
 use gpui::{Action, App, Global, MenuItem, NoAction, QuitMode, actions};
 use gpui_tray::Tray;
 
 use crate::quotes::{AppState, QuoteRow, start_polling};
+use crate::server::UdsServer;
 use crate::ui::{PageKind, open_app_window};
 
 actions!(ten_etf, [RefreshQuotes, OpenApp, Quit]);
@@ -68,6 +70,12 @@ fn setup(cx: &mut App) -> anyhow::Result<()> {
     ui::set_dock_visible(false);
     let config = config::AppConfig::load();
     let state = start_polling(config);
+    let refresh = state.refresh.clone();
+    let feed = state.feed();
+    match UdsServer::start(Arc::clone(&state.config), refresh, feed) {
+        Ok(server) => cx.set_global(server),
+        Err(err) => eprintln!("UDS 服务启动失败: {err:#}"),
+    }
     cx.set_global(state);
 
     cx.on_action(on_refresh)

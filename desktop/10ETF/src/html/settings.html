@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="10etf-desktop" content="settings">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0e17; --panel:#111827; --line:#1e2d45; --text:#e8edf5; --muted:#8896ab; --gold:#c9a84c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+main { padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+label { color: var(--muted); font-size: 13px; }
+.field { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+button { background: #1a2234; color: var(--text); border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+button.save { background: var(--gold); color: #0a0e17; align-self: flex-start; }
+.msg { color: var(--gold); min-height: 1.2em; }
+.path { color: #5a6678; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+    <label for="hold">etf_hold 目录（含 etf_hold.json 与 etf_hold/）</label>
+    <div class="field">
+        <input id="hold" spellcheck="false">
+        <button type="button" id="pick-hold">选择文件夹</button>
+    </div>
+    <label for="kline">kline 目录（含 info.json 与年份子目录）</label>
+    <div class="field">
+        <input id="kline" spellcheck="false">
+        <button type="button" id="pick-kline">选择文件夹</button>
+    </div>
+    <button type="button" class="save" id="save">保存</button>
+    <p class="msg" id="msg"></p>
+    <p class="path" id="file"></p>
+</main>
+<script>
+const hold = document.getElementById("hold");
+const kline = document.getElementById("kline");
+const msg = document.getElementById("msg");
+
+async function load() {
+    const cfg = await fetch("api/config", { cache: "no-store" }).then((r) => r.json());
+    hold.value = cfg.etf_hold_dir || "";
+    kline.value = cfg.kline_dir || "";
+    document.getElementById("file").textContent = cfg.config_path ? "配置文件 " + cfg.config_path : "";
+}
+
+async function pick(which, input) {
+    msg.textContent = "正在打开文件夹…";
+    const started = await fetch("api/pick", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ start: input.value })
+    });
+    if (!started.ok) {
+        msg.textContent = "无法打开文件夹。";
+        return;
+    }
+    for (let i = 0; i < 600; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const data = await fetch("api/pick", { cache: "no-store" }).then((r) => r.json());
+        if (data.status === "pending") continue;
+        if (data.path) {
+            input.value = data.path;
+            msg.textContent = which === "hold" ? "已选择 etf_hold 目录，尚未保存。" : "已选择 kline 目录，尚未保存。";
+        } else {
+            msg.textContent = "未选择文件夹。";
+        }
+        return;
+    }
+    msg.textContent = "选择文件夹超时。";
+}
+
+document.getElementById("pick-hold").addEventListener("click", () => pick("hold", hold));
+document.getElementById("pick-kline").addEventListener("click", () => pick("kline", kline));
+document.getElementById("save").addEventListener("click", async () => {
+    msg.textContent = "正在保存…";
+    const r = await fetch("api/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ etf_hold_dir: hold.value.trim(), kline_dir: kline.value.trim() })
+    });
+    const data = await r.json();
+    if (!r.ok) {
+        msg.textContent = data.error || "保存失败";
+        return;
+    }
+    hold.value = data.etf_hold_dir || hold.value;
+    kline.value = data.kline_dir || kline.value;
+    msg.textContent = "已保存，行情会按新的 kline 路径重新计算。";
+});
+
+load().catch((err) => { msg.textContent = "读取配置失败：" + err; });
+</script>
+</body>
+</html>
