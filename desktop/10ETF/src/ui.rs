@@ -60,7 +60,6 @@ pub struct AppWindow {
     message: SharedString,
     html: Option<Entity<HtmlPane>>,
     nav_rx: Option<Receiver<HtmlNav>>,
-    html_reload: bool,
 }
 
 impl AppWindow {
@@ -77,7 +76,6 @@ impl AppWindow {
             message: html_error.into(),
             html,
             nav_rx,
-            html_reload: false,
         }
     }
 
@@ -88,8 +86,9 @@ impl AppWindow {
     }
 
     fn reload_page(&mut self, cx: &mut Context<Self>) {
-        self.html_reload = true;
-        cx.notify();
+        if let Some(pane) = &self.html {
+            pane.update(cx, |pane, _| pane.refresh_in_place());
+        }
     }
 
     fn drain_nav(&mut self, cx: &mut Context<Self>) {
@@ -112,9 +111,6 @@ impl AppWindow {
                         let _ = pane.update(cx, |pane, _| pane.acknowledge(file));
                     }
                 }
-                HtmlNav::Open(url) => {
-                    let _ = open::that(url);
-                }
             }
         }
     }
@@ -130,10 +126,9 @@ impl Focusable for AppWindow {
 impl Render for AppWindow {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drain_nav(cx);
-        let reload = std::mem::take(&mut self.html_reload);
         let file = self.page.html_file();
         if let Some(pane) = &self.html {
-            let _ = pane.update(cx, |pane, _| pane.sync(file, reload));
+            let _ = pane.update(cx, |pane, _| pane.sync(file, false));
         }
         let page = self.page;
         div()
@@ -257,9 +252,6 @@ fn focus_main_window() {
 }
 
 pub fn open_app_window(cx: &mut App, page: PageKind) {
-    set_dock_visible(true);
-    cx.activate(true);
-    focus_main_window();
     if let Some(handle) = cx.try_global::<OpenWindow>().map(|w| w.0) {
         if handle
             .update(cx, |view, window, cx| {
@@ -268,6 +260,9 @@ pub fn open_app_window(cx: &mut App, page: PageKind) {
             })
             .is_ok()
         {
+            cx.activate(true);
+            focus_main_window();
+            set_dock_visible(true);
             return;
         }
     }
@@ -298,6 +293,7 @@ pub fn open_app_window(cx: &mut App, page: PageKind) {
     };
     cx.set_global(OpenWindow(handle));
     let _ = handle.update(cx, |_, window, _| window.activate_window());
-    set_dock_visible(true);
+    cx.activate(true);
     focus_main_window();
+    set_dock_visible(true);
 }

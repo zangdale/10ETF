@@ -11,6 +11,7 @@ use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -36,6 +37,28 @@ struct ServerState {
 
 pub struct UdsServer {
     pub socket: PathBuf,
+}
+
+static OPEN_WINDOW: AtomicBool = AtomicBool::new(false);
+
+pub fn take_open_window() -> bool {
+    OPEN_WINDOW.swap(false, Ordering::AcqRel)
+}
+
+/// 第二个进程连上已有服务，请它打开主窗口，然后自己退出。
+pub fn ping_open_window() {
+    let Ok(path) = default_socket_path() else {
+        return;
+    };
+    let Ok(mut stream) = std::os::unix::net::UnixStream::connect(&path) else {
+        return;
+    };
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));
+    let req = b"POST /api/raise HTTP/1.1\r\nHost: local\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let _ = stream.write_all(req);
+    let mut buf = [0u8; 128];
+    let _ = stream.read(&mut buf);
 }
 
 impl gpui::Global for UdsServer {}
@@ -156,6 +179,10 @@ fn post(state: &ServerState, path: &str, body: &[u8]) -> (u16, String, String, V
     match path {
         "/api/config" => save_config(state, body),
         "/api/pick" => (200, json, "no-store".into(), begin_pick(state, body)),
+        "/api/raise" => {
+            OPEN_WINDOW.store(true, Ordering::Release);
+            (200, json, "no-store".into(), br#"{"ok":true}"#.to_vec())
+        }
         _ => (404, "text/plain; charset=utf-8".into(), "no-store".into(), b"not found".to_vec()),
     }
 }

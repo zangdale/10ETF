@@ -12,7 +12,6 @@ use crate::server;
 
 pub enum HtmlNav {
     Opened(&'static str),
-    Open(String),
 }
 
 pub struct HtmlPane {
@@ -28,8 +27,7 @@ pub fn attach(
     socket: PathBuf,
 ) -> anyhow::Result<(Entity<HtmlPane>, Receiver<HtmlNav>)> {
     let (tx, rx) = mpsc::channel();
-    let nav = tx.clone();
-    let popup = tx;
+    let nav = tx;
     let bridge = socket;
     let web = WebViewBuilder::new()
         .with_visible(false)
@@ -39,8 +37,8 @@ pub fn attach(
         })
         .with_custom_protocol("etf".into(), move |_id, request| proxy(&bridge, request))
         .with_navigation_handler(move |url| on_navigate(&nav, url))
-        .with_new_window_req_handler(move |url, _features| {
-            let _ = popup.send(HtmlNav::Open(url));
+        .with_new_window_req_handler(|url, _features| {
+            let _ = open::that(url);
             NewWindowResponse::Deny
         })
         .build_as_child(window)
@@ -53,7 +51,6 @@ pub fn attach(
     });
     Ok((pane, rx))
 }
-
 impl HtmlPane {
     pub fn sync(&mut self, file: Option<&str>, reload: bool) {
         match file {
@@ -83,6 +80,45 @@ impl HtmlPane {
                 }
             }
         }
+    }
+
+    pub fn refresh_in_place(&self) {
+        let _ = self.web.evaluate_script(
+            r#"(() => {
+  const spots = [];
+  const seen = new Set();
+  const consider = (el) => {
+    if (!el || seen.has(el)) return;
+    seen.add(el);
+    if (el.scrollTop > 0 || el.scrollLeft > 0) spots.push([el, el.scrollLeft, el.scrollTop]);
+  };
+  consider(document.scrollingElement);
+  consider(document.documentElement);
+  consider(document.body);
+  document.querySelectorAll("*").forEach(consider);
+  const restore = () => {
+    for (const [el, x, y] of spots) {
+      if (el.isConnected) {
+        el.scrollLeft = x;
+        el.scrollTop = y;
+      }
+    }
+  };
+  const done = () => {
+    restore();
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(restore);
+    });
+  };
+  try {
+    const job = window.etfRefresh ? window.etfRefresh() : null;
+    Promise.resolve(job).then(done, done);
+  } catch (err) {
+    done();
+  }
+})()"#,
+        );
     }
 
     pub fn acknowledge(&mut self, file: &str) {
@@ -140,7 +176,7 @@ fn on_navigate(tx: &Sender<HtmlNav>, url: String) -> bool {
         return true;
     }
     if url.starts_with("http://") || url.starts_with("https://") {
-        let _ = tx.send(HtmlNav::Open(url));
+        let _ = open::that(url);
         return false;
     }
     true

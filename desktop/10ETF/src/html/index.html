@@ -285,6 +285,11 @@ async function loadQuotes() {
     } catch (err) {}
 }
 
+window.etfRefresh = async function () {
+    await loadHold();
+    await loadQuotes();
+};
+
 loadHold();
 loadQuotes();
 setInterval(loadQuotes, 5000);

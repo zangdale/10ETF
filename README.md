@@ -69,7 +69,7 @@ Rust / gpui 版本（菜单栏 + 窗口；持仓、历史、K 线、回测、设
 
 ```bash
 make tray-rust
-# 打包：make tray-rust-build  → 10ETF-rs.app
+# 打包：make tray-rust-build  → 10ETF.app
 ```
 
 详见 `desktop/10ETF/README.md`。

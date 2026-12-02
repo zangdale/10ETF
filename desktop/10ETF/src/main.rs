@@ -8,6 +8,8 @@ mod server;
 mod ui;
 mod webview;
 
+use std::fs;
+use std::os::unix::io::AsRawFd;
 use std::sync::Arc;
 
 use gpui::{Action, App, Global, MenuItem, NoAction, QuitMode, actions};
@@ -36,6 +38,44 @@ impl Global for TrayHandle {}
 
 const ROW_MARK: &str = "\u{200b}";
 
+fn claim_single_instance() -> bool {
+    let Some(dir) = dirs::config_dir().map(|path| path.join("10ETF")) else {
+        return true;
+    };
+    if fs::create_dir_all(&dir).is_err() {
+        return true;
+    }
+    let Ok(file) = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .open(dir.join("instance.lock"))
+    else {
+        return true;
+    };
+    let fd = file.as_raw_fd();
+    let locked = unsafe { flock(fd, 2 | 4) } == 0;
+    if locked {
+        // 进程退出时由系统释放，锁要一直占着。
+        std::mem::forget(file);
+    }
+    locked
+}
+
+unsafe extern "C" {
+    fn flock(fd: i32, operation: i32) -> i32;
+}
+
+fn activate_other_instance() {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        unsafe extern "C" {
+            fn etfActivateOtherInstance();
+        }
+        etfActivateOtherInstance();
+    }
+}
+
 fn install_menu_colors() {
     #[cfg(target_os = "macos")]
     unsafe {
@@ -47,10 +87,16 @@ fn install_menu_colors() {
 }
 
 fn main() {
+    if !claim_single_instance() {
+        eprintln!("10ETF 已在运行");
+        server::ping_open_window();
+        activate_other_instance();
+        return;
+    }
     install_menu_colors();
-    gpui_platform::application()
-        .with_quit_mode(QuitMode::Explicit)
-        .run(|cx: &mut App| {
+    let app = gpui_platform::application().with_quit_mode(QuitMode::Explicit);
+    app.on_reopen(|cx| open_app_window(cx, PageKind::Holdings));
+    app.run(|cx: &mut App| {
             if let Err(err) = setup(cx) {
                 eprintln!("启动失败: {err:#}");
                 cx.quit();
@@ -77,6 +123,19 @@ fn setup(cx: &mut App) -> anyhow::Result<()> {
         Err(err) => eprintln!("UDS 服务启动失败: {err:#}"),
     }
     cx.set_global(state);
+
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(80))
+                .await;
+            if !server::take_open_window() {
+                continue;
+            }
+            let _ = cx.update(|cx| open_app_window(cx, PageKind::Holdings));
+        }
+    })
+    .detach();
 
     cx.on_action(on_refresh)
         .on_action(on_open_app)

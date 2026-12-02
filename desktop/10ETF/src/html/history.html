@@ -1638,19 +1638,49 @@
             fromEl.addEventListener('change', onCustom);
             toEl.addEventListener('change', onCustom);
 
+            if (!await loadHistorySeries()) return;
+            buildGrid();
+            setRange('month');
+            let lastTier = screenTier();
+            window.addEventListener('resize', () => {
+                window.clearTimeout(window.__10etfResize);
+                window.__10etfResize = window.setTimeout(() => {
+                    const next = screenTier();
+                    if (next === lastTier) return;
+                    lastTier = next;
+                    applyChartDefaults();
+                    if (allDates.length) drawCharts();
+                }, 180);
+            });
+        });
+    
+        async function loadHistorySeries() {
             const holdMeta = await loadHoldMeta();
             const totalHead = document.getElementById('total-value-head');
             const totalGrid = document.getElementById('total-value-grid');
             const valueHead = document.getElementById('value-head');
-            if (!holdMeta.codes.length) {
-                document.getElementById('hist-empty').hidden = false;
-                document.getElementById('hist-empty').textContent = '暂无 etf_hold.json，请先执行 make hold。';
-                document.getElementById('summary-grid').hidden = true;
+            const empty = document.getElementById('hist-empty');
+            const summary = document.getElementById('summary-grid');
+            const rangeGrid = document.getElementById('range-grid');
+            const rangeHead = document.getElementById('range-head');
+            const calHead = document.getElementById('cal-head');
+            const cal = document.getElementById('calendar-graph');
+            const hideAll = () => {
+                if (empty) empty.hidden = false;
+                if (summary) summary.hidden = true;
+                if (rangeGrid) rangeGrid.hidden = true;
+                if (rangeHead) rangeHead.hidden = true;
+                if (calHead) calHead.hidden = true;
+                if (cal) cal.hidden = true;
                 if (totalHead) totalHead.hidden = true;
                 if (totalGrid) totalGrid.hidden = true;
                 if (valueHead) valueHead.hidden = true;
+            };
+            if (!holdMeta.codes.length) {
+                hideAll();
+                if (empty) empty.textContent = '暂无 etf_hold.json，请先执行 make hold。';
                 (document.getElementById('nav-days') || document.createElement('span')).textContent = '0';
-                return;
+                return false;
             }
             ETF_CODES = holdMeta.codes;
             names = { ...holdMeta.names };
@@ -1664,24 +1694,10 @@
                 }
             } catch { /* ignore */ }
 
-            const empty = document.getElementById('hist-empty');
-            const summary = document.getElementById('summary-grid');
-            const rangeGrid = document.getElementById('range-grid');
-            const rangeHead = document.getElementById('range-head');
-            const calHead = document.getElementById('cal-head');
-            const cal = document.getElementById('calendar-graph');
             if (!dates.length) {
-                empty.hidden = false;
-                summary.hidden = true;
-                if (rangeGrid) rangeGrid.hidden = true;
-                if (rangeHead) rangeHead.hidden = true;
-                if (calHead) calHead.hidden = true;
-                if (cal) cal.hidden = true;
-                if (totalHead) totalHead.hidden = true;
-                if (totalGrid) totalGrid.hidden = true;
-                if (valueHead) valueHead.hidden = true;
+                hideAll();
                 (document.getElementById('nav-days') || document.createElement('span')).textContent = '0';
-                return;
+                return false;
             }
 
             const payloads = await Promise.all(dates.map(async (day) => {
@@ -1732,27 +1748,31 @@
             allDates = [...new Set(allDates)].sort();
             (document.getElementById('nav-days') || document.createElement('span')).textContent = String(allDates.length);
             if (!allDates.length) {
-                empty.hidden = false;
-                return;
+                hideAll();
+                return false;
             }
-            empty.hidden = true;
+            if (empty) empty.hidden = true;
+            if (summary) summary.hidden = false;
+            if (rangeGrid) rangeGrid.hidden = false;
+            if (rangeHead) rangeHead.hidden = false;
+            if (totalHead) totalHead.hidden = false;
+            if (totalGrid) totalGrid.hidden = false;
+            if (valueHead) valueHead.hidden = false;
             if (calHead) calHead.hidden = false;
             if (cal) cal.hidden = false;
+            return true;
+        }
+
+        window.etfRefresh = async function () {
+            if (!await loadHistorySeries()) return;
+            for (const id of Object.keys(charts)) {
+                charts[id].destroy();
+                delete charts[id];
+            }
             buildGrid();
-            setRange('month');
-            let lastTier = screenTier();
-            window.addEventListener('resize', () => {
-                window.clearTimeout(window.__10etfResize);
-                window.__10etfResize = window.setTimeout(() => {
-                    const next = screenTier();
-                    if (next === lastTier) return;
-                    lastTier = next;
-                    applyChartDefaults();
-                    if (allDates.length) drawCharts();
-                }, 180);
-            });
-        });
-    
+            drawCharts();
+        };
+
         openJumpDialog = function () {};
         bindJumpDialog = function () {};
         bindChartFs = function () {};

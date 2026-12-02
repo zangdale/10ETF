@@ -1427,31 +1427,50 @@
             fromEl.addEventListener('change', onCustom);
             toEl.addEventListener('change', onCustom);
 
-            let info = null;
-            try {
-                const r = await etfFetch('kline/info.json');
-                if (r.ok) info = await r.json();
-            } catch { /* ignore */ }
-
-            const empty = document.getElementById('kline-empty');
-            if (!info || !Array.isArray(info.items) || !info.items.length) {
-                empty.hidden = false;
-                return;
-            }
-
-            infoItems = info.items.filter((row) => row && row.code);
-            const holdCodes = await loadHoldCodes();
-            infoItems = orderByHoldCodes(infoItems, holdCodes);
-            infoByCode = Object.fromEntries(infoItems.map((row) => [row.code, row]));
-            const fetched = document.getElementById('nav-fetched');
-            if (fetched) fetched.textContent = info.fetched_at || '—';
-            empty.hidden = true;
+            const ready = await reloadKlineData();
+            if (!ready) return;
             renderInfoTable();
             buildGrid();
             loading = false;
             setRange('year');
             loadWeek52Table();
         });
+
+        async function reloadKlineData() {
+            let info = null;
+            try {
+                const r = await etfFetch('kline/info.json');
+                if (r.ok) info = await r.json();
+            } catch { /* ignore */ }
+            const empty = document.getElementById('kline-empty');
+            if (!info || !Array.isArray(info.items) || !info.items.length) {
+                if (empty) empty.hidden = false;
+                return false;
+            }
+            infoItems = info.items.filter((row) => row && row.code);
+            const holdCodes = await loadHoldCodes();
+            infoItems = orderByHoldCodes(infoItems, holdCodes);
+            infoByCode = Object.fromEntries(infoItems.map((row) => [row.code, row]));
+            const fetched = document.getElementById('nav-fetched');
+            if (fetched) fetched.textContent = info.fetched_at || '—';
+            if (empty) empty.hidden = true;
+            barsByCode = {};
+            week52ByCode = {};
+            return true;
+        }
+
+        window.etfRefresh = async function () {
+            const ready = await reloadKlineData();
+            if (!ready) return;
+            for (const id of Object.keys(charts)) {
+                charts[id].destroy();
+                delete charts[id];
+            }
+            renderInfoTable();
+            buildGrid();
+            await drawCharts();
+            await loadWeek52Table();
+        };
     
         openJumpDialog = function () {};
         bindJumpDialog = function () {};

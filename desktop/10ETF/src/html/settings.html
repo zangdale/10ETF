@@ -92,6 +92,10 @@ document.getElementById("save").addEventListener("click", async () => {
     msg.textContent = "已保存，行情会按新的 kline 路径重新计算。";
 });
 
+window.etfRefresh = function () {
+    return load();
+};
+
 load().catch((err) => { msg.textContent = "读取配置失败：" + err; });
 </script>
 </body>

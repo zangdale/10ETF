@@ -268,6 +268,12 @@ static id etfColoredInit(id self, SEL _cmd, NSString *title, SEL action, NSStrin
 	return self;
 }
 
+static void etfBringToFront(void);
+
+static BOOL etfIsOpenMainItem(NSMenuItem *item) {
+	return item != nil && [item.title isEqualToString:@"打开主页面"];
+}
+
 static void etfOpenItemURL(NSMenuItem *item) {
 	if (item == nil) {
 		return;
@@ -280,7 +286,10 @@ static void etfOpenItemURL(NSMenuItem *item) {
 	if (target == nil) {
 		return;
 	}
-	[[NSWorkspace sharedWorkspace] openURL:target];
+	// 立刻发起打开，不卡住菜单，也不再排到下一轮主队列。
+	NSWorkspaceOpenConfiguration *config = [NSWorkspaceOpenConfiguration configuration];
+	config.activates = YES;
+	[[NSWorkspace sharedWorkspace] openURL:target configuration:config completionHandler:nil];
 }
 
 static void etfOnMenuWillOpen(NSNotification *note) {
@@ -336,11 +345,15 @@ static void etfInstallMenuObserver(void) {
 	// 部分系统状态栏菜单更早发出这个通知
 	[center addObserverForName:NSMenuWillSendActionNotification
 						object:nil
-						 queue:[NSOperationQueue mainQueue]
+						 queue:nil
 					usingBlock:^(NSNotification *note) {
 						id object = note.object;
 						if ([object isKindOfClass:[NSMenuItem class]]) {
-							etfOpenItemURL((NSMenuItem *)object);
+							NSMenuItem *item = (NSMenuItem *)object;
+							if (etfIsOpenMainItem(item)) {
+								etfBringToFront();
+							}
+							etfOpenItemURL(item);
 							return;
 						}
 						if ([object isKindOfClass:[NSMenu class]]) {
@@ -440,12 +453,31 @@ static void etfBringToFront(void) {
 	[target makeKeyAndOrderFront:nil];
 }
 
+void etfActivateOtherInstance(void) {
+	pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
+	NSString *bundleID = [NSBundle mainBundle].bundleIdentifier;
+	NSString *exec = [NSBundle mainBundle].executablePath;
+	NSApplicationActivationOptions options =
+		NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps;
+	for (NSRunningApplication *app in [NSWorkspace sharedWorkspace].runningApplications) {
+		if (app.processIdentifier == selfPid) {
+			continue;
+		}
+		BOOL sameBundle = bundleID.length > 0 && [app.bundleIdentifier isEqualToString:bundleID];
+		BOOL sameExec = exec.length > 0 && [app.executableURL.path isEqualToString:exec];
+		if (sameBundle || sameExec) {
+			[app activateWithOptions:options];
+		}
+	}
+}
+
 void etfFocusMainWindow(void) {
+	if ([NSThread isMainThread]) {
+		etfBringToFront();
+		return;
+	}
 	dispatch_async(dispatch_get_main_queue(), ^{
 		etfBringToFront();
-		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-			etfBringToFront();
-		});
 	});
 }
 

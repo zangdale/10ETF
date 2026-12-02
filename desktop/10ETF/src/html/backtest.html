@@ -1395,6 +1395,11 @@
 
             await runBacktest();
         });
+
+        window.etfRefresh = function () {
+            klineCache = {};
+            return runBacktest();
+        };
     
         openJumpDialog = function () {};
         bindJumpDialog = function () {};
