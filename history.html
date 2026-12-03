@@ -1334,9 +1334,53 @@
         function cssVar(name) {
             return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         }
+        function registerCrosshair() {
+            if (typeof Chart === 'undefined' || Chart.registry.plugins.get('crosshair')) return;
+            const pos = new WeakMap();
+            let drawing = false;
+            Chart.register({
+                id: 'crosshair',
+                afterEvent(chart, args) {
+                    if (drawing || chart.config.type !== 'line') return;
+                    const e = args.event;
+                    const area = chart.chartArea;
+                    if (!e || !area) return;
+                    const inside = e.x >= area.left && e.x <= area.right && e.y >= area.top && e.y <= area.bottom;
+                    if (e.type === 'mousemove' && inside) pos.set(chart, { x: e.x, y: e.y });
+                    else if (pos.has(chart)) pos.delete(chart);
+                    else return;
+                    drawing = true;
+                    chart.draw();
+                    drawing = false;
+                },
+                afterDraw(chart) {
+                    if (chart.config.type !== 'line') return;
+                    const p = pos.get(chart);
+                    const area = chart.chartArea;
+                    if (!p || !area) return;
+                    const ctx = chart.ctx;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+                    ctx.clip();
+                    ctx.strokeStyle = cssVar('--gold') || '#c9a84c';
+                    ctx.globalAlpha = 0.85;
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, area.top);
+                    ctx.lineTo(p.x, area.bottom);
+                    ctx.moveTo(area.left, p.y);
+                    ctx.lineTo(area.right, p.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            });
+        }
         function applyChartDefaults() {
             if (typeof Chart === 'undefined') return;
             registerOriginFillVsPlugin();
+            registerCrosshair();
             Chart.defaults.color = cssVar('--chart-muted');
             Chart.defaults.borderColor = cssVar('--border');
             Chart.defaults.font.family = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
