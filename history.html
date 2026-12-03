@@ -418,7 +418,7 @@
         #total-value-grid.hist-grid { grid-template-columns: 1fr; }
         @media (min-width: 1100px) {
             #summary-grid.hist-grid,
-            #range-grid.hist-grid { grid-template-columns: 1fr 1fr 1fr; }
+            #range-grid.hist-grid,
             #hist-grid.hist-grid { grid-template-columns: 1fr 1fr; }
         }
         .chart-container {
@@ -649,6 +649,18 @@
                     </div>
                     <canvas id="chart-acct-pnl-pct"></canvas>
                 </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-acct-daily-pct" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">总每日涨幅</span>
+                        <span class="meta" id="meta-acct-daily-pct">—</span>
+                    </div>
+                    <canvas id="chart-acct-daily-pct"></canvas>
+                </div>
             </div>
             <div class="panel-head" id="range-head" style="margin-top: 28px;">
                 <span class="accent-line" aria-hidden="true"></span>
@@ -692,6 +704,18 @@
                     </div>
                     <canvas id="chart-range-pnl-pct"></canvas>
                 </div>
+                <div class="chart-container">
+                    <button type="button" class="chart-fs-btn" data-canvas="chart-range-daily-pct" aria-label="全屏查看" title="全屏查看">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-5.5 5.5"/><path d="M4 20l5.5-5.5"/>
+                        </svg>
+                    </button>
+                    <div class="chart-head">
+                        <span class="title">区间每日涨跌幅</span>
+                        <span class="meta" id="meta-range-daily-pct">—</span>
+                    </div>
+                    <canvas id="chart-range-daily-pct"></canvas>
+                </div>
             </div>
             <div class="panel-head" id="cal-head" style="margin-top: 28px;">
                 <span class="accent-line" aria-hidden="true"></span>
@@ -729,7 +753,7 @@
             <div class="panel-head" id="total-value-head" style="margin-top: 28px;">
                 <span class="accent-line" aria-hidden="true"></span>
                 <h2 class="panel-title">总 ETF 成本与市值</h2>
-                <span class="panel-sub">全部 ETF 持仓成本合计与市值</span>
+                <span class="panel-sub">全部 ETF 持仓成本合计、市值与账户总资金</span>
             </div>
             <div id="total-value-grid" class="hist-grid">
                 <div class="chart-container">
@@ -1391,21 +1415,22 @@
             const aspect = tier === 'sm' ? 1.7 : (tier === 'md' ? 2.1 : 2.8);
             const fs = canvasId === 'chart-fs';
             const multi = datasets.length > 1;
+            const kind = opts.type === 'bar' ? 'bar' : 'line';
             charts[canvasId] = new Chart(canvas.getContext('2d'), {
-                type: 'line',
+                type: kind,
                 data: {
                     labels: dates,
                     datasets: datasets.map((ds) => ({
                         label: ds.label || '',
                         data: ds.values.map((v) => (Number.isFinite(v) ? v : null)),
-                        borderColor: ds.color,
-                        backgroundColor: fillOf(ds.color),
-                        fill: ds.fill !== undefined ? ds.fill : !multi,
-                        tension: 0.25,
+                        borderColor: ds.colors || ds.color,
+                        backgroundColor: ds.colors || (kind === 'bar' ? ds.color : fillOf(ds.color)),
+                        fill: kind === 'bar' ? false : (ds.fill !== undefined ? ds.fill : !multi),
+                        tension: kind === 'bar' ? 0 : 0.25,
                         spanGaps: true,
-                        pointRadius: dates.length <= 2 ? 4 : (fs ? 3 : 2),
-                        pointHoverRadius: 6,
-                        borderWidth: fs ? 2.5 : 2,
+                        pointRadius: kind === 'bar' ? 0 : (dates.length <= 2 ? 4 : (fs ? 3 : 2)),
+                        pointHoverRadius: kind === 'bar' ? 0 : 6,
+                        borderWidth: kind === 'bar' ? 0 : (fs ? 2.5 : 2),
                         borderDash: ds.dash || [],
                         originFillVs: ds.originFillVs || null
                     }))
@@ -1445,7 +1470,7 @@
                             grid: { color: cssVar('--chart-grid') }
                         },
                         y: {
-                            beginAtZero: !!opts.beginAtZero,
+                            beginAtZero: kind === 'bar' || !!opts.beginAtZero,
                             ticks: {
                                 color: cssVar('--chart-muted'),
                                 font: { size: fs ? 12 : 10 },
@@ -1455,6 +1480,38 @@
                         }
                     }
                 }
+            });
+        }
+
+        function dailyReturnPct(date) {
+            const idx = allDates.indexOf(date);
+            if (idx <= 0) return NaN;
+            const cur = accountByDate[date]?.total;
+            const prev = accountByDate[allDates[idx - 1]]?.total;
+            if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return NaN;
+            return (cur - prev) / Math.abs(prev) * 100;
+        }
+
+        function drawDailyPct(canvasId, metaId, dates, values) {
+            const last = lastFinite(values);
+            const meta = document.getElementById(metaId);
+            if (meta) {
+                meta.textContent = Number.isFinite(last)
+                    ? (last > 0 ? '+' : '') + last.toFixed(2) + '%'
+                    : '—';
+            }
+            drawChart(canvasId, dates, [{
+                label: '当日涨幅',
+                values,
+                color: 'rgba(136, 150, 171, 0.75)',
+                colors: values.map((v) => {
+                    if (!Number.isFinite(v) || v === 0) return 'rgba(136, 150, 171, 0.75)';
+                    return v > 0 ? 'rgba(244, 67, 54, 0.9)' : 'rgba(76, 175, 80, 0.9)';
+                })
+            }], {
+                type: 'bar',
+                tooltip: (y) => Number.isFinite(y) ? ((y > 0 ? '+' : '') + y.toFixed(2) + '%') : '—',
+                tick: (v) => Number(v).toFixed(1) + '%'
             });
         }
 
@@ -1538,6 +1595,8 @@
                 tooltip: (y) => Number.isFinite(y) ? '浮动盈亏% ' + y.toFixed(2) + '%' : '—',
                 tick: (v) => Number(v).toFixed(1) + '%'
             });
+            const dailyPcts = rangeDates.map((d) => dailyReturnPct(d));
+            drawDailyPct('chart-acct-daily-pct', 'meta-acct-daily-pct', rangeDates, dailyPcts);
 
             const rangeTotals = intervalChange(rangeDates, (a) => a?.total);
             const rangePnls = intervalChange(rangeDates, (a) => a?.pnl);
@@ -1566,17 +1625,20 @@
                 tick: (v) => Number(v).toFixed(1) + '%',
                 beginAtZero: true
             });
+            drawDailyPct('chart-range-daily-pct', 'meta-range-daily-pct', rangeDates, dailyPcts);
 
             const dates = rangeDates;
 
             const totalCosts = dates.map((d) => accountByDate[d]?.cost ?? 0);
             const totalMvs = dates.map((d) => accountByDate[d]?.mv ?? 0);
+            const totalFunds = dates.map((d) => accountByDate[d]?.total);
             const lastTotalCost = lastFinite(totalCosts);
             const lastTotalMv = lastFinite(totalMvs);
+            const lastTotalFund = lastFinite(totalFunds);
             const totalMeta = document.getElementById('meta-total-value');
             if (totalMeta) {
                 totalMeta.textContent = dates.length
-                    ? `市值 ${yen(lastTotalMv)} · 成本 ${yen(lastTotalCost)}`
+                    ? `市值 ${yen(lastTotalMv)} · 成本 ${yen(lastTotalCost)} · 总资金 ${yen(lastTotalFund)}`
                     : '—';
             }
             drawChart('chart-total-value', dates, [
@@ -1591,7 +1653,8 @@
                         above: 'rgba(59, 138, 138, 0.16)',
                         below: 'rgba(244, 67, 54, 0.22)'
                     }
-                }
+                },
+                { label: '总资金', values: totalFunds, color: 'rgba(33, 150, 243, 0.95)', fill: false }
             ], {
                 tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
                 tooltipAfter: (items) => {
