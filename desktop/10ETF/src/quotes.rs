@@ -569,105 +569,145 @@ fn fetch_eastmoney_kline(
     Ok(out)
 }
 
+#[derive(Clone, Copy)]
+enum IndexPct {
+    /// 新浪字段里直接是涨跌幅。
+    At(usize),
+    /// 用最新价、昨收计算涨跌幅。黄金9999、伦敦金没有现成涨跌幅字段。
+    FromClose { price: usize, prev: usize },
+}
+
+#[derive(Clone, Copy)]
+enum IndexFeed {
+    Sina { sina: &'static str, pct: IndexPct },
+    /// Gate 的 change_percentage 是 24 小时涨跌幅。
+    Gate { pair: &'static str },
+}
+
 struct IndexSpec {
     symbol: &'static str,
     name: &'static str,
-    sina: &'static str,
-    pct_at: usize,
+    feed: IndexFeed,
+}
+
+const fn sina_at(sina: &'static str, at: usize) -> IndexFeed {
+    IndexFeed::Sina {
+        sina,
+        pct: IndexPct::At(at),
+    }
 }
 
 fn market_indices() -> &'static [IndexSpec] {
-    &[
+    const INDICES: &[IndexSpec] = &[
         IndexSpec {
             symbol: "SH000001",
             name: "上证指数",
-            sina: "s_sh000001",
-            pct_at: 3,
+            feed: sina_at("s_sh000001", 3),
         },
         IndexSpec {
             symbol: "SZ399001",
             name: "深证成指",
-            sina: "s_sz399001",
-            pct_at: 3,
+            feed: sina_at("s_sz399001", 3),
         },
         IndexSpec {
             symbol: "SZ399006",
             name: "创业板指",
-            sina: "s_sz399006",
-            pct_at: 3,
+            feed: sina_at("s_sz399006", 3),
         },
         IndexSpec {
             symbol: "SH000688",
             name: "科创50",
-            sina: "s_sh000688",
-            pct_at: 3,
+            feed: sina_at("s_sh000688", 3),
         },
         IndexSpec {
             symbol: "SH000016",
             name: "上证50",
-            sina: "s_sh000016",
-            pct_at: 3,
+            feed: sina_at("s_sh000016", 3),
         },
         IndexSpec {
             symbol: "SH000300",
             name: "沪深300",
-            sina: "s_sh000300",
-            pct_at: 3,
+            feed: sina_at("s_sh000300", 3),
         },
         IndexSpec {
             symbol: "BJ899050",
             name: "北证50",
-            sina: "s_bj899050",
-            pct_at: 3,
+            feed: sina_at("s_bj899050", 3),
         },
         IndexSpec {
             symbol: "HKHSI",
             name: "恒生指数",
-            sina: "rt_hkHSI",
-            pct_at: 8,
+            feed: sina_at("rt_hkHSI", 8),
         },
         IndexSpec {
             symbol: "HKHSCEI",
             name: "国企指数",
-            sina: "rt_hkHSCEI",
-            pct_at: 8,
+            feed: sina_at("rt_hkHSCEI", 8),
         },
         IndexSpec {
             symbol: "HKHSTECH",
             name: "恒生科技",
-            sina: "rt_hkHSTECH",
-            pct_at: 8,
+            feed: sina_at("rt_hkHSTECH", 8),
         },
         IndexSpec {
             symbol: ".DJI",
             name: "道琼斯",
-            sina: "gb_dji",
-            pct_at: 2,
+            feed: sina_at("gb_dji", 2),
         },
         IndexSpec {
             symbol: ".IXIC",
             name: "纳斯达克",
-            sina: "gb_ixic",
-            pct_at: 2,
+            feed: sina_at("gb_ixic", 2),
         },
         IndexSpec {
             symbol: ".NDX",
             name: "纳指100",
-            sina: "gb_ndx",
-            pct_at: 2,
+            feed: sina_at("gb_ndx", 2),
         },
         IndexSpec {
             symbol: ".INX",
             name: "标普500",
-            sina: "gb_inx",
-            pct_at: 2,
+            feed: sina_at("gb_inx", 2),
         },
-    ]
+        IndexSpec {
+            symbol: "AU9999",
+            name: "黄金9999",
+            feed: IndexFeed::Sina {
+                sina: "gds_AU9999",
+                pct: IndexPct::FromClose { price: 3, prev: 7 },
+            },
+        },
+        IndexSpec {
+            symbol: "XAU",
+            name: "伦敦金",
+            feed: IndexFeed::Sina {
+                sina: "hf_XAU",
+                pct: IndexPct::FromClose { price: 0, prev: 7 },
+            },
+        },
+        IndexSpec {
+            symbol: "BTC",
+            name: "比特币",
+            feed: IndexFeed::Gate { pair: "BTC_USDT" },
+        },
+        IndexSpec {
+            symbol: "ETH",
+            name: "以太坊",
+            feed: IndexFeed::Gate { pair: "ETH_USDT" },
+        },
+    ];
+    INDICES
 }
 
 fn fetch_indices(client: &reqwest::blocking::Client) -> anyhow::Result<Vec<QuoteRow>> {
     let specs = market_indices();
-    let syms: Vec<_> = specs.iter().map(|s| s.sina.to_string()).collect();
+    let syms: Vec<_> = specs
+        .iter()
+        .filter_map(|s| match s.feed {
+            IndexFeed::Sina { sina, .. } => Some(sina.to_string()),
+            IndexFeed::Gate { .. } => None,
+        })
+        .collect();
     let text = fetch_sina_text(client, &syms)?;
     let mut out = Vec::with_capacity(specs.len());
     let mut found = 0;
@@ -677,8 +717,12 @@ fn fetch_indices(client: &reqwest::blocking::Client) -> anyhow::Result<Vec<Quote
             name: spec.name.to_string(),
             ..Default::default()
         };
-        if let Some(pct) = sina_pct(&text, spec.sina, spec.pct_at) {
-            q.pct = Some(pct);
+        let pct = match spec.feed {
+            IndexFeed::Sina { sina, pct } => sina_index_pct(&text, sina, pct),
+            IndexFeed::Gate { pair } => fetch_gate_pct(client, pair),
+        };
+        if pct.is_some() {
+            q.pct = pct;
             found += 1;
         }
         out.push(q);
@@ -689,13 +733,43 @@ fn fetch_indices(client: &reqwest::blocking::Client) -> anyhow::Result<Vec<Quote
     Ok(out)
 }
 
-fn sina_pct(text: &str, symbol: &str, at: usize) -> Option<f64> {
+fn sina_index_pct(text: &str, symbol: &str, pct: IndexPct) -> Option<f64> {
+    let fields = sina_fields(text, symbol)?;
+    match pct {
+        IndexPct::At(at) => fields.get(at)?.trim().parse().ok(),
+        IndexPct::FromClose { price, prev } => {
+            let price: f64 = fields.get(price)?.trim().parse().ok()?;
+            let prev: f64 = fields.get(prev)?.trim().parse().ok()?;
+            if prev == 0.0 {
+                return None;
+            }
+            Some((price - prev) / prev * 100.0)
+        }
+    }
+}
+
+fn sina_fields<'a>(text: &'a str, symbol: &str) -> Option<Vec<&'a str>> {
     let key = format!("hq_str_{symbol}=\"");
     let i = text.find(&key)?;
     let rest = &text[i + key.len()..];
     let end = rest.find('"')?;
-    let fields: Vec<_> = rest[..end].split(',').collect();
-    fields.get(at)?.trim().parse().ok()
+    Some(rest[..end].split(',').collect())
+}
+
+fn fetch_gate_pct(client: &reqwest::blocking::Client, pair: &str) -> Option<f64> {
+    let url = format!("https://api.gateio.ws/api/v4/spot/tickers?currency_pair={pair}");
+    let resp = client.get(url).timeout(Duration::from_secs(4)).send().ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let body: Value = resp.json().ok()?;
+    body.as_array()?
+        .first()?
+        .get("change_percentage")?
+        .as_str()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 fn format_price(v: Option<f64>) -> String {
@@ -716,5 +790,40 @@ fn format_pct_or_dash(v: Option<f64>) -> String {
             }
         }
         None => "—".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn market_indices_append_gold_and_crypto() {
+        let names: Vec<_> = market_indices().iter().map(|s| s.name).collect();
+        assert_eq!(
+            &names[names.len() - 4..],
+            ["黄金9999", "伦敦金", "比特币", "以太坊"]
+        );
+    }
+
+    #[test]
+    fn gold_pct_uses_last_and_previous_close() {
+        let text = r#"var hq_str_gds_AU9999="800.75,0,801.00,802.89,809.99,798.00,09:24:50,786.00,800.00";
+var hq_str_hf_XAU="3737.59,3733.270,3737.59,3737.94,3754.16,3726.35,09:25:00,3733.27,3735.00,0";
+var hq_str_s_sh000001="n,0,0,0.07";"#;
+        let au = sina_index_pct(
+            text,
+            "gds_AU9999",
+            IndexPct::FromClose { price: 3, prev: 7 },
+        )
+        .unwrap();
+        let xau = sina_index_pct(text, "hf_XAU", IndexPct::FromClose { price: 0, prev: 7 }).unwrap();
+        let sh = sina_index_pct(text, "s_sh000001", IndexPct::At(3)).unwrap();
+        assert!((au - 2.14885496).abs() < 1e-6);
+        assert!((xau - 0.1157163).abs() < 1e-6);
+        assert!((sh - 0.07).abs() < 1e-9);
+        assert!(
+            sina_index_pct(text, "hf_XAU", IndexPct::FromClose { price: 0, prev: 9 }).is_none()
+        );
     }
 }

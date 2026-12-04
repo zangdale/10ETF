@@ -224,7 +224,7 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
     if indices.is_empty() {
         index_items.push(MenuItem::action("…", NoAction).disabled(true));
     } else {
-        for (i, q) in indices.iter().enumerate().take(14) {
+        for (i, q) in indices.iter().enumerate() {
             index_items.push(MenuItem::action(
                 format!(
                     "{ROW_MARK}{}{ROW_MARK}{}\t{}",
