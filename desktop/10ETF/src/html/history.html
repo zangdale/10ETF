@@ -17,6 +17,8 @@
             --gold: #c9a84c;
             --gold-dim: rgba(201, 168, 76, 0.15);
             --teal: #3b8a8a;
+            --good: #4caf50;
+            --bad: #f44336;
             --text-primary: #e8edf5;
             --text-secondary: #8896ab;
             --text-dim: #5a6678;
@@ -1247,6 +1249,48 @@
                     ctx.lineTo(area.right, p.y);
                     ctx.stroke();
                     ctx.restore();
+                    const scale = chart.scales.y;
+                    if (!scale || typeof scale.getValueForPixel !== 'function') return;
+                    const value = scale.getValueForPixel(p.y);
+                    if (!Number.isFinite(value)) return;
+                    let text = '';
+                    const cb = scale.options && scale.options.ticks && scale.options.ticks.callback;
+                    if (typeof cb === 'function') {
+                        try {
+                            const out = cb.call(scale, value, 0, []);
+                            text = Array.isArray(out) ? out.filter((part) => part != null && part !== '').join(' ') : String(out ?? '');
+                        } catch { text = ''; }
+                    }
+                    if (!text) text = value.toFixed(3);
+                    const fontSize = (scale.options.ticks && scale.options.ticks.font && scale.options.ticks.font.size) || 11;
+                    ctx.save();
+                    ctx.font = `600 ${fontSize}px ${Chart.defaults.font.family || 'sans-serif'}`;
+                    ctx.textBaseline = 'middle';
+                    ctx.textAlign = 'left';
+                    const padX = 5;
+                    const padY = 3;
+                    const boxW = ctx.measureText(text).width + padX * 2;
+                    const boxH = fontSize + padY * 2;
+                    const nearRight = p.x > area.right - boxW - 28;
+                    let boxX = nearRight ? area.left + 4 : area.right - boxW - 4;
+                    let boxY = p.y - boxH / 2;
+                    if (boxX < area.left + 4) boxX = area.left + 4;
+                    if (boxY < area.top + 2) boxY = area.top + 2;
+                    if (boxY + boxH > area.bottom - 2) boxY = area.bottom - boxH - 2;
+                    const radius = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(boxX + radius, boxY);
+                    ctx.arcTo(boxX + boxW, boxY, boxX + boxW, boxY + boxH, radius);
+                    ctx.arcTo(boxX + boxW, boxY + boxH, boxX, boxY + boxH, radius);
+                    ctx.arcTo(boxX, boxY + boxH, boxX, boxY, radius);
+                    ctx.arcTo(boxX, boxY, boxX + boxW, boxY, radius);
+                    ctx.closePath();
+                    ctx.fillStyle = cssVar('--gold') || '#c9a84c';
+                    ctx.globalAlpha = 1;
+                    ctx.fill();
+                    ctx.fillStyle = '#0a0e17';
+                    ctx.fillText(text, boxX + padX, boxY + boxH / 2);
+                    ctx.restore();
                 }
             });
         }
@@ -1316,6 +1360,54 @@
             return 'lg';
         }
 
+        function accountLegendLabels(chart) {
+            const gen = Chart.defaults.plugins.legend.labels.generateLabels;
+            const base = gen(chart);
+            const n = chart.data.labels.length;
+            const i = Number.isInteger(chart.$legendIndex) && chart.$legendIndex >= 0 && chart.$legendIndex < n
+                ? chart.$legendIndex
+                : n - 1;
+            const byLabel = {};
+            for (const item of base) {
+                const ds = chart.data.datasets[item.datasetIndex];
+                const v = ds && Array.isArray(ds.data) ? Number(ds.data[i]) : NaN;
+                byLabel[item.text] = v;
+                item.text = item.text + ' ' + yen(v);
+            }
+            base.unshift({
+                text: chart.data.labels[i] || '—',
+                fillStyle: 'transparent',
+                strokeStyle: 'transparent',
+                lineWidth: 0,
+                hidden: false,
+                index: -1,
+                datasetIndex: -1,
+                fontColor: cssVar('--text-primary') || '#e8edf5'
+            });
+            const cost = byLabel['持仓成本'];
+            const mv = byLabel['市值'];
+            let pnlText = '浮动盈亏 —';
+            let fontColor = cssVar('--chart-muted');
+            if (Number.isFinite(cost) && Number.isFinite(mv)) {
+                const pnl = mv - cost;
+                const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
+                pnlText = '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
+                if (pnl > 0) fontColor = cssVar('--good') || '#4caf50';
+                else if (pnl < 0) fontColor = cssVar('--bad') || '#f44336';
+            }
+            base.push({
+                text: pnlText,
+                fillStyle: 'transparent',
+                strokeStyle: 'transparent',
+                lineWidth: 0,
+                hidden: false,
+                index: -1,
+                datasetIndex: -1,
+                fontColor
+            });
+            return base;
+        }
+
         function drawChart(canvasId, dates, datasets, opts) {
             const canvas = document.getElementById(canvasId);
             if (!canvas) return;
@@ -1333,6 +1425,13 @@
             const fs = canvasId === 'chart-fs';
             const multi = datasets.length > 1;
             const kind = opts.type === 'bar' ? 'bar' : 'line';
+            const legendLabels = {
+                color: cssVar('--chart-muted'),
+                boxWidth: 10,
+                boxHeight: 2,
+                font: { size: fs ? 12 : 10 }
+            };
+            if (opts.legendValues) legendLabels.generateLabels = accountLegendLabels;
             charts[canvasId] = new Chart(canvas.getContext('2d'), {
                 type: kind,
                 data: {
@@ -1357,17 +1456,25 @@
                     maintainAspectRatio: !fs,
                     aspectRatio: aspect,
                     interaction: { mode: 'index', intersect: false },
+                    onHover: opts.legendValues ? (evt, els, chart) => {
+                        if (!els.length) return;
+                        const i = els[0].index;
+                        if (chart.$legendIndex === i) return;
+                        chart.$legendIndex = i;
+                        chart.update('none');
+                    } : undefined,
                     plugins: {
                         legend: {
                             display: multi,
-                            labels: {
-                                color: cssVar('--chart-muted'),
-                                boxWidth: 10,
-                                boxHeight: 2,
-                                font: { size: fs ? 12 : 10 }
-                            }
+                            onClick(e, item, legend) {
+                                if (item.datasetIndex < 0) return;
+                                const def = Chart.defaults.plugins.legend.onClick;
+                                if (typeof def === 'function') def.call(this, e, item, legend);
+                            },
+                            labels: legendLabels
                         },
                         tooltip: {
+                            enabled: !opts.legendValues,
                             callbacks: {
                                 label: (ctx) => {
                                     const y = ctx.parsed.y;
@@ -1398,6 +1505,19 @@
                     }
                 }
             });
+            if (opts.legendValues) {
+                canvas.onmouseleave = () => {
+                    const chart = charts[canvasId];
+                    if (!chart) return;
+                    const last = chart.data.labels.length - 1;
+                    if (chart.$legendIndex == null || chart.$legendIndex === last) {
+                        chart.$legendIndex = last;
+                        return;
+                    }
+                    chart.$legendIndex = last;
+                    chart.update('none');
+                };
+            }
         }
 
         function dailyReturnPct(date) {
@@ -1574,19 +1694,7 @@
                 },
                 { label: '总资金', values: totalFunds, color: 'rgba(33, 150, 243, 0.95)', fill: false }
             ], {
-                tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
-                tooltipAfter: (items) => {
-                    const byLabel = {};
-                    for (const it of items) {
-                        byLabel[it.dataset.label] = it.parsed.y;
-                    }
-                    const cost = byLabel['持仓成本'];
-                    const mv = byLabel['市值'];
-                    if (!Number.isFinite(cost) || !Number.isFinite(mv)) return '浮动盈亏 —';
-                    const pnl = mv - cost;
-                    const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
-                    return '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
-                },
+                legendValues: true,
                 tick: yenTick
             });
 
@@ -1628,19 +1736,7 @@
                         }
                     }
                 ], {
-                    tooltip: (y, ctx) => (ctx.dataset.label || '') + ' ' + yen(y),
-                    tooltipAfter: (items) => {
-                        const byLabel = {};
-                        for (const it of items) {
-                            byLabel[it.dataset.label] = it.parsed.y;
-                        }
-                        const cost = byLabel['持仓成本'];
-                        const mv = byLabel['市值'];
-                        if (!Number.isFinite(cost) || !Number.isFinite(mv)) return '浮动盈亏 —';
-                        const pnl = mv - cost;
-                        const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
-                        return '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
-                    },
+                    legendValues: true,
                     tick: yenTick
                 });
             });

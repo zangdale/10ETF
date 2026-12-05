@@ -1,4 +1,4 @@
-.PHONY: hold kline serve tray tray-build tray-rust tray-rust-build
+.PHONY: hold kline serve run tray tray-build tray-rust tray-rust-build
 
 PORT ?= 8080
 
@@ -37,6 +37,8 @@ serve:
 	fi
 	@(sleep 0.4 && python3 -c "import webbrowser; webbrowser.open('http://127.0.0.1:$(PORT)/index.html')") &
 	python3 serve.py $(PORT)
+
+run: serve
 
 # 菜单栏显示 10 只 ETF 今日涨幅（点击图标展开；Ctrl+C 结束）
 tray:

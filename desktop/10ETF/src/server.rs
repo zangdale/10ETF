@@ -4,6 +4,7 @@ const CHART_JS: &[u8] = include_bytes!("html/chart.js");
 const HOLDINGS_HTML: &str = include_str!("html/index.html");
 const HISTORY_HTML: &str = include_str!("html/history.html");
 const KLINE_HTML: &str = include_str!("html/kline.html");
+const SIGNAL_HTML: &str = include_str!("html/signal.html");
 const BACKTEST_HTML: &str = include_str!("html/backtest.html");
 const SETTINGS_HTML: &str = include_str!("html/settings.html");
 
@@ -333,6 +334,7 @@ fn route(state: &ServerState, path: &str) -> (u16, String, String, Vec<u8>) {
         "/" | "/index.html" => Some(HOLDINGS_HTML),
         "/history.html" => Some(HISTORY_HTML),
         "/kline.html" => Some(KLINE_HTML),
+        "/signal.html" => Some(SIGNAL_HTML),
         "/backtest.html" => Some(BACKTEST_HTML),
         "/settings.html" => Some(SETTINGS_HTML),
         _ => None,
@@ -584,6 +586,13 @@ mod tests {
         assert!(text.contains("分 ETF 成本与市值"));
         assert!(!text.contains("<nav"));
         assert!(!text.contains("<dialog"));
+        let signal = exchange(&socket, "GET", "/signal.html", b"").unwrap();
+        assert_eq!(signal.status, 200);
+        let signal_text = String::from_utf8_lossy(&signal.body);
+        assert!(signal_text.contains("content=\"signal\""));
+        assert!(signal_text.contains("买卖区间"));
+        assert!(!signal_text.contains("<nav"));
+        assert!(!signal_text.contains("<dialog"));
         let chart = exchange(&socket, "GET", "/chart.js", b"").unwrap();
         assert_eq!(chart.status, 200);
         assert!(chart.body.starts_with(b"/**"));

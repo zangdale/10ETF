@@ -188,6 +188,8 @@ fn html_file_of(url: &str) -> Option<&'static str> {
         Some("history.html")
     } else if path.ends_with("/kline.html") {
         Some("kline.html")
+    } else if path.ends_with("/signal.html") {
+        Some("signal.html")
     } else if path.ends_with("/backtest.html") {
         Some("backtest.html")
     } else if path.ends_with("/settings.html") {

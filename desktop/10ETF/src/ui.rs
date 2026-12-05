@@ -17,6 +17,7 @@ pub enum PageKind {
     Holdings,
     History,
     Kline,
+    Signal,
     Backtest,
     Settings,
 }
@@ -27,6 +28,7 @@ impl PageKind {
             Self::Holdings => "持仓",
             Self::History => "历史",
             Self::Kline => "K线",
+            Self::Signal => "买卖区间",
             Self::Backtest => "回测",
             Self::Settings => "设置",
         }
@@ -37,6 +39,7 @@ impl PageKind {
             Self::Holdings => Some("index.html"),
             Self::History => Some("history.html"),
             Self::Kline => Some("kline.html"),
+            Self::Signal => Some("signal.html"),
             Self::Backtest => Some("backtest.html"),
             Self::Settings => Some("settings.html"),
         }
@@ -47,6 +50,7 @@ impl PageKind {
             "index.html" => Some(Self::Holdings),
             "history.html" => Some(Self::History),
             "kline.html" => Some(Self::Kline),
+            "signal.html" => Some(Self::Signal),
             "backtest.html" => Some(Self::Backtest),
             "settings.html" => Some(Self::Settings),
             _ => None,
@@ -151,6 +155,7 @@ impl AppWindow {
             PageKind::Holdings,
             PageKind::History,
             PageKind::Kline,
+            PageKind::Signal,
             PageKind::Backtest,
             PageKind::Settings,
         ];

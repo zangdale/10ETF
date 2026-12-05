@@ -150,7 +150,7 @@
     }
 
     function scheduleWarm() {
-        if (/\/(history|kline|backtest)\.html$/.test(location.pathname)) return;
+        if (/\/(history|kline|backtest|signal)\.html$/.test(location.pathname)) return;
         window.addEventListener('load', function () {
             var run = function () { warm(); };
             if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2500 });
