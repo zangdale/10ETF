@@ -1,0 +1,131 @@
+{
+  "fetched_at": "2026-12-07T15:17:23",
+  "date": "2026-12-07",
+  "position": 0.0,
+  "total": 321767.19,
+  "float_profit": 5347.82,
+  "total_value": 290072.6,
+  "available": 693.49,
+  "items": [
+    {
+      "code": "561580",
+      "name": "央企红利",
+      "amount": 38400,
+      "available": 38400,
+      "cost": 1.221,
+      "cost_value": 46886.4,
+      "price": 1.298,
+      "market_value": 49843.2,
+      "pnl": 2956.8,
+      "pnl_pct": 6.31
+    },
+    {
+      "code": "515180",
+      "name": "中证红利",
+      "amount": 24600,
+      "available": 24600,
+      "cost": 1.316,
+      "cost_value": 32373.6,
+      "price": 1.363,
+      "market_value": 33529.8,
+      "pnl": 1156.2,
+      "pnl_pct": 3.57
+    },
+    {
+      "code": "159307",
+      "name": "100红利",
+      "amount": 19500,
+      "available": 19500,
+      "cost": 1.012,
+      "cost_value": 19734.0,
+      "price": 1.075,
+      "market_value": 20962.5,
+      "pnl": 1228.5,
+      "pnl_pct": 6.23
+    },
+    {
+      "code": "513870",
+      "name": "纳指指数",
+      "amount": 14200,
+      "available": 14200,
+      "cost": 1.986,
+      "cost_value": 28201.2,
+      "price": 1.979,
+      "market_value": 28101.8,
+      "pnl": -99.4,
+      "pnl_pct": -0.35
+    },
+    {
+      "code": "513650",
+      "name": "标普ETF",
+      "amount": 13600,
+      "available": 13600,
+      "cost": 1.988,
+      "cost_value": 27036.8,
+      "price": 1.901,
+      "market_value": 25853.6,
+      "pnl": -1183.2,
+      "pnl_pct": -4.38
+    },
+    {
+      "code": "520870",
+      "name": "巴西ETF",
+      "amount": 15200,
+      "available": 15200,
+      "cost": 0.761,
+      "cost_value": 11567.2,
+      "price": 0.947,
+      "market_value": 14394.4,
+      "pnl": 2827.2,
+      "pnl_pct": 24.44
+    },
+    {
+      "code": "159985",
+      "name": "豆粕ETF",
+      "amount": 2500,
+      "available": 2500,
+      "cost": 1.84,
+      "cost_value": 4600.0,
+      "price": 2.236,
+      "market_value": 5590.0,
+      "pnl": 990.0,
+      "pnl_pct": 21.52
+    },
+    {
+      "code": "518680",
+      "name": "金ETF",
+      "amount": 4700,
+      "available": 4700,
+      "cost": 8.852,
+      "cost_value": 41604.4,
+      "price": 8.033,
+      "market_value": 37755.1,
+      "pnl": -3849.3,
+      "pnl_pct": -9.25
+    },
+    {
+      "code": "511010",
+      "name": "国债ETF",
+      "amount": 200,
+      "available": 200,
+      "cost": 138.413,
+      "cost_value": 27682.6,
+      "price": 141.665,
+      "market_value": 28333.0,
+      "pnl": 650.4,
+      "pnl_pct": 2.35
+    },
+    {
+      "code": "511360",
+      "name": "短融ETF",
+      "amount": 400,
+      "available": 400,
+      "cost": 112.654,
+      "cost_value": 45061.6,
+      "price": 114.273,
+      "market_value": 45709.2,
+      "pnl": 647.6,
+      "pnl_pct": 1.44
+    }
+  ]
+}
