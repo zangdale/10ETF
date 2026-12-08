@@ -235,6 +235,7 @@ fn quotes_body(state: &ServerState) -> Vec<u8> {
                 "name": q.name,
                 "price": q.price,
                 "pct": q.pct,
+                "kdj_k": q.kdj_k,
             })
         })
         .collect();

@@ -395,7 +395,7 @@
             <div class="panel-head">
                 <span class="accent-line" aria-hidden="true"></span>
                 <h2 class="panel-title">买卖区间</h2>
-                <span class="panel-sub">收盘价与 BOLL(20,2) 画在同一张折线上。绿底为 KDJ(9,3,3) 的 K＜20，红底为 K＞80。切换区间时仍用区间之前的历史计算指标。</span>
+                <span class="panel-sub">收盘价与 BOLL(20,2) 画在同一张折线上。绿底为 KDJ(9,3,3) 的 K＜20，红底为 K＞80。当日 K 与托盘一致：用实时价合并今日 K 线后计算；切换区间时仍用区间之前的历史预热指标。</span>
             </div>
             <div class="range-bar">
                 <button type="button" class="range-btn" data-range="all">全部</button>
@@ -451,10 +451,14 @@
         let holdNames = {};
         let activeRange = 'year';
         let drawGen = 0;
-        const seriesByCode = {};
+        /** 本地 K 线原始 bars（不含实时合并） */
+        const rawByCode = {};
+        /** 实时价 code -> price，与托盘 merge_today_bar 对齐 */
+        let liveByCode = {};
         const charts = {};
         const chartSeries = {};
         let fsSourceId = '';
+        let quoteTimer = 0;
 
         function yearSpanLabel(n) {
             if (n === 2) return '两年';
@@ -622,8 +626,49 @@
             return zones;
         }
 
-        async function ensureSeries(code) {
-            if (seriesByCode[code]) return seriesByCode[code];
+        function mergeTodayBar(bars, price) {
+            const p = Number(price);
+            if (!Number.isFinite(p) || p <= 0 || !bars.length) return bars.slice();
+            const today = ymd(new Date());
+            const out = bars.map((b) => ({ ...b }));
+            const last = out[out.length - 1];
+            if (last.date === today) {
+                last.close = p;
+                if (p > Number(last.high)) last.high = p;
+                if (p < Number(last.low) || Number(last.low) <= 0) last.low = p;
+                return out;
+            }
+            if (String(last.date) > today) return out;
+            const open = Number(last.close) > 0 ? Number(last.close) : p;
+            let hi = open;
+            let lo = open;
+            if (p > hi) hi = p;
+            if (p < lo) lo = p;
+            out.push({ date: today, open, high: hi, low: lo, close: p, volume: 0, dps: 0 });
+            return out;
+        }
+
+        async function loadLiveQuotes() {
+            try {
+                const r = await etfFetch('api/quotes');
+                if (!r.ok) return false;
+                const data = await r.json();
+                const next = {};
+                for (const q of data.quotes || []) {
+                    const code = String(q.code || '').trim();
+                    const price = Number(q.price);
+                    if (code && Number.isFinite(price) && price > 0) next[code] = price;
+                }
+                const prev = JSON.stringify(liveByCode);
+                liveByCode = next;
+                return JSON.stringify(next) !== prev;
+            } catch {
+                return false;
+            }
+        }
+
+        async function ensureRawBars(code) {
+            if (rawByCode[code]) return rawByCode[code];
             const info = infoByCode[code];
             const years = info && Array.isArray(info.years) ? info.years : [];
             const chunks = await Promise.all(years.map(async (year) => {
@@ -641,11 +686,26 @@
             const bars = [];
             for (const bar of raw) {
                 const date = String(bar.date);
-                if (bars.length && bars[bars.length - 1].date === date) bars[bars.length - 1] = { ...bar, date };
-                else bars.push({ ...bar, date });
+                const row = {
+                    date,
+                    open: Number(bar.open),
+                    high: Number(bar.high),
+                    low: Number(bar.low),
+                    close: Number(bar.close),
+                    volume: Number(bar.volume) || 0,
+                    dps: Number(bar.dps) || 0
+                };
+                if (bars.length && bars[bars.length - 1].date === date) bars[bars.length - 1] = row;
+                else bars.push(row);
             }
-            seriesByCode[code] = { bars, ...calcSeries(bars) };
-            return seriesByCode[code];
+            rawByCode[code] = bars;
+            return bars;
+        }
+
+        async function ensureSeries(code) {
+            const raw = await ensureRawBars(code);
+            const bars = mergeTodayBar(raw, liveByCode[code]);
+            return { bars, ...calcSeries(bars) };
         }
 
         function viewOf(series, from, to) {
@@ -1224,7 +1284,12 @@
                 else resolve();
             });
             await waitChart();
+            await loadLiveQuotes();
             setRange('year');
+            window.clearInterval(quoteTimer);
+            quoteTimer = window.setInterval(async () => {
+                if (await loadLiveQuotes()) await drawCharts();
+            }, 15000);
             let lastTier = screenTier();
             window.addEventListener('resize', () => {
                 window.clearTimeout(window.__10etfResize);
@@ -1241,7 +1306,7 @@
         bindChartFs = function () {};
         openChartFs = function () {};
         window.etfRefresh = async function () {
-            for (const code of Object.keys(seriesByCode)) delete seriesByCode[code];
+            for (const code of Object.keys(rawByCode)) delete rawByCode[code];
             let info = null;
             try {
                 const r = await etfFetch('kline/info.json');
@@ -1259,6 +1324,7 @@
             if (fetched) fetched.textContent = info.fetched_at || '—';
             if (empty) empty.hidden = true;
             buildGrid();
+            await loadLiveQuotes();
             await drawCharts();
         };
     </script>
