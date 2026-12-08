@@ -6,31 +6,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>设置</title>
 <style>
-:root { color-scheme: dark; --bg:#0a0e17; --panel:#111827; --line:#1e2d45; --text:#e8edf5; --muted:#8896ab; --gold:#c9a84c; }
+:root { color-scheme: dark; --bg:#0a0e17; --panel:#111827; --line:#1e2d45; --text:#e8edf5; --muted:#8896ab; --gold:#c9a84c; --danger:#c45c5c; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
-main { padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+main { padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 920px; }
 label { color: var(--muted); font-size: 13px; }
 .field { display: flex; gap: 8px; }
-input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+input[type="text"], input[type="number"], select {
+  flex: 1; min-width: 0; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
+}
 button { background: #1a2234; color: var(--text); border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
 button.save { background: var(--gold); color: #0a0e17; align-self: flex-start; }
+button.ghost { background: transparent; border: 1px solid var(--line); }
+button.danger { background: transparent; color: var(--danger); border: 1px solid #3a2430; }
 .msg { color: var(--gold); min-height: 1.2em; }
 .path { color: #5a6678; font-size: 12px; word-break: break-all; }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.section-title { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: #2a3548; border-radius: 999px; cursor: pointer; transition: .15s; }
+.switch span::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #d7dee9; border-radius: 50%; transition: .15s; }
+.switch input:checked + span { background: var(--gold); }
+.switch input:checked + span::before { transform: translateX(18px); background: #0a0e17; }
+.rules-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rules { display: flex; flex-direction: column; gap: 10px; }
+.rule {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 1.4fr) minmax(72px, .7fr) minmax(72px, .7fr) minmax(88px, .8fr) minmax(110px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+.rule .on { width: 18px; height: 18px; accent-color: var(--gold); }
+.rule .remove { padding: 6px 8px; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
+@media (max-width: 820px) {
+  .rule {
+    grid-template-columns: auto 1fr 1fr;
+    grid-template-areas:
+      "on code code"
+      "metric op value"
+      "period period remove";
+  }
+  .rule .on { grid-area: on; }
+  .rule .code { grid-area: code; }
+  .rule .metric { grid-area: metric; }
+  .rule .op { grid-area: op; }
+  .rule .value { grid-area: value; }
+  .rule .period { grid-area: period; }
+  .rule .remove { grid-area: remove; justify-self: end; }
+}
 </style>
 </head>
 <body>
 <main>
     <label for="hold">etf_hold 目录（含 etf_hold.json 与 etf_hold/）</label>
     <div class="field">
-        <input id="hold" spellcheck="false">
+        <input id="hold" type="text" spellcheck="false">
         <button type="button" id="pick-hold">选择文件夹</button>
     </div>
     <label for="kline">kline 目录（含 info.json 与年份子目录）</label>
     <div class="field">
-        <input id="kline" spellcheck="false">
+        <input id="kline" type="text" spellcheck="false">
         <button type="button" id="pick-kline">选择文件夹</button>
     </div>
+
+    <hr class="sep">
+    <p class="section-title">条件通知</p>
+    <p class="hint">行情约每 15 秒检查一次。每个 ETF 可单独配置价格或 K 值条件；周期控制条件持续满足时多久再提醒一次。</p>
+    <div class="switch-row">
+        <div>
+            <div>启用通知</div>
+            <div class="hint">关闭后暂停全部规则</div>
+        </div>
+        <label class="switch" title="启用通知">
+            <input id="notify-enabled" type="checkbox">
+            <span></span>
+        </label>
+    </div>
+    <div class="rules-head">
+        <label>规则列表</label>
+        <button type="button" class="ghost" id="add-rule">添加规则</button>
+    </div>
+    <div class="rules" id="rules"></div>
+
     <button type="button" class="save" id="save">保存</button>
     <p class="msg" id="msg"></p>
     <p class="path" id="file"></p>
@@ -39,12 +105,155 @@ button.save { background: var(--gold); color: #0a0e17; align-self: flex-start; }
 const hold = document.getElementById("hold");
 const kline = document.getElementById("kline");
 const msg = document.getElementById("msg");
+const rulesEl = document.getElementById("rules");
+const notifyEnabled = document.getElementById("notify-enabled");
+
+const OPS = [
+    { value: "gt", label: ">" },
+    { value: "gte", label: "≥" },
+    { value: "eq", label: "=" },
+    { value: "lte", label: "≤" },
+    { value: "lt", label: "<" }
+];
+const PERIODS = [
+    { value: 0, label: "仅触发一次" },
+    { value: 60, label: "1 分钟" },
+    { value: 300, label: "5 分钟" },
+    { value: 900, label: "15 分钟" },
+    { value: 1800, label: "30 分钟" },
+    { value: 3600, label: "1 小时" }
+];
+
+let etfs = [];
+let rules = [];
+let ruleSeq = 0;
+
+function uid() {
+    ruleSeq += 1;
+    return "r" + Date.now().toString(36) + ruleSeq;
+}
+
+function optionHtml(list, selected) {
+    return list.map((item) => {
+        const value = String(item.value);
+        const sel = value === String(selected) ? " selected" : "";
+        return `<option value="${value}"${sel}>${item.label}</option>`;
+    }).join("");
+}
+
+function etfOptions(selected) {
+    if (!etfs.length) {
+        return `<option value="${selected || ""}">${selected || "暂无 ETF"}</option>`;
+    }
+    return etfs.map((e) => {
+        const sel = e.code === selected ? " selected" : "";
+        return `<option value="${e.code}"${sel}>${e.name} ${e.code}</option>`;
+    }).join("");
+}
+
+function normalizePeriod(secs) {
+    const n = Number(secs);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    const known = PERIODS.find((p) => p.value === n);
+    return known ? n : n;
+}
+
+function periodOptions(selected) {
+    const secs = normalizePeriod(selected);
+    const list = PERIODS.slice();
+    if (!list.some((p) => p.value === secs) && secs > 0) {
+        list.push({ value: secs, label: Math.round(secs / 60) + " 分钟" });
+    }
+    return optionHtml(list, secs);
+}
+
+function defaultRule() {
+    return {
+        id: uid(),
+        code: etfs[0] ? etfs[0].code : "",
+        enabled: true,
+        metric: "price",
+        op: "gt",
+        value: 1,
+        cooldown_secs: 300
+    };
+}
+
+function renderRules() {
+    if (!rules.length) {
+        rulesEl.innerHTML = '<p class="empty">还没有规则。点击「添加规则」为某只 ETF 配置条件。</p>';
+        return;
+    }
+    rulesEl.innerHTML = rules.map((rule, idx) => `
+        <div class="rule" data-idx="${idx}">
+            <input class="on" type="checkbox" title="启用" ${rule.enabled ? "checked" : ""} data-field="enabled">
+            <select class="code" data-field="code">${etfOptions(rule.code)}</select>
+            <select class="metric" data-field="metric">
+                <option value="price"${rule.metric === "price" ? " selected" : ""}>价格</option>
+                <option value="k"${rule.metric === "k" ? " selected" : ""}>K值</option>
+            </select>
+            <select class="op" data-field="op">${optionHtml(OPS, rule.op)}</select>
+            <input class="value" type="number" step="any" data-field="value" value="${rule.value}">
+            <select class="period" data-field="cooldown_secs">${periodOptions(rule.cooldown_secs)}</select>
+            <button type="button" class="danger remove" data-action="remove">删除</button>
+        </div>
+    `).join("");
+}
+
+function readRulesFromDom() {
+    const next = [];
+    rulesEl.querySelectorAll(".rule").forEach((row) => {
+        const idx = Number(row.dataset.idx);
+        const prev = rules[idx] || defaultRule();
+        const enabled = row.querySelector('[data-field="enabled"]').checked;
+        const code = row.querySelector('[data-field="code"]').value.trim();
+        const metric = row.querySelector('[data-field="metric"]').value;
+        const op = row.querySelector('[data-field="op"]').value;
+        const value = Number(row.querySelector('[data-field="value"]').value);
+        const cooldown_secs = Number(row.querySelector('[data-field="cooldown_secs"]').value);
+        next.push({
+            id: prev.id || uid(),
+            code,
+            enabled,
+            metric,
+            op,
+            value: Number.isFinite(value) ? value : 0,
+            cooldown_secs: Number.isFinite(cooldown_secs) ? cooldown_secs : 300
+        });
+    });
+    rules = next;
+}
+
+async function loadEtfs() {
+    try {
+        const info = await fetch("kline/info.json", { cache: "no-store" }).then((r) => r.json());
+        etfs = (info.items || []).map((it) => ({
+            code: String(it.code || "").trim(),
+            name: String(it.name || it.code || "").trim()
+        })).filter((it) => it.code);
+    } catch (_) {
+        etfs = [];
+    }
+}
 
 async function load() {
     const cfg = await fetch("api/config", { cache: "no-store" }).then((r) => r.json());
     hold.value = cfg.etf_hold_dir || "";
     kline.value = cfg.kline_dir || "";
     document.getElementById("file").textContent = cfg.config_path ? "配置文件 " + cfg.config_path : "";
+    const notify = cfg.notify || {};
+    notifyEnabled.checked = !!notify.enabled;
+    rules = Array.isArray(notify.rules) ? notify.rules.map((r) => ({
+        id: r.id || uid(),
+        code: r.code || "",
+        enabled: r.enabled !== false,
+        metric: r.metric === "k" ? "k" : "price",
+        op: ["gt", "gte", "eq", "lte", "lt"].includes(r.op) ? r.op : "gt",
+        value: Number(r.value) || 0,
+        cooldown_secs: Number.isFinite(Number(r.cooldown_secs)) ? Number(r.cooldown_secs) : 300
+    })) : [];
+    await loadEtfs();
+    renderRules();
 }
 
 async function pick(which, input) {
@@ -65,6 +274,11 @@ async function pick(which, input) {
         if (data.path) {
             input.value = data.path;
             msg.textContent = which === "hold" ? "已选择 etf_hold 目录，尚未保存。" : "已选择 kline 目录，尚未保存。";
+            if (which === "kline") {
+                await loadEtfs();
+                readRulesFromDom();
+                renderRules();
+            }
         } else {
             msg.textContent = "未选择文件夹。";
         }
@@ -75,12 +289,36 @@ async function pick(which, input) {
 
 document.getElementById("pick-hold").addEventListener("click", () => pick("hold", hold));
 document.getElementById("pick-kline").addEventListener("click", () => pick("kline", kline));
+document.getElementById("add-rule").addEventListener("click", () => {
+    readRulesFromDom();
+    rules.push(defaultRule());
+    renderRules();
+});
+rulesEl.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-action='remove']");
+    if (!btn) return;
+    const row = btn.closest(".rule");
+    if (!row) return;
+    readRulesFromDom();
+    const idx = Number(row.dataset.idx);
+    rules.splice(idx, 1);
+    renderRules();
+});
 document.getElementById("save").addEventListener("click", async () => {
     msg.textContent = "正在保存…";
+    readRulesFromDom();
+    const payload = {
+        etf_hold_dir: hold.value.trim(),
+        kline_dir: kline.value.trim(),
+        notify: {
+            enabled: notifyEnabled.checked,
+            rules: rules.filter((r) => r.code)
+        }
+    };
     const r = await fetch("api/config", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ etf_hold_dir: hold.value.trim(), kline_dir: kline.value.trim() })
+        body: JSON.stringify(payload)
     });
     const data = await r.json();
     if (!r.ok) {
@@ -89,7 +327,11 @@ document.getElementById("save").addEventListener("click", async () => {
     }
     hold.value = data.etf_hold_dir || hold.value;
     kline.value = data.kline_dir || kline.value;
-    msg.textContent = "已保存，行情会按新的 kline 路径重新计算。";
+    const notify = data.notify || {};
+    notifyEnabled.checked = !!notify.enabled;
+    rules = Array.isArray(notify.rules) ? notify.rules : rules;
+    renderRules();
+    msg.textContent = "已保存。通知规则会在下次行情刷新时生效。";
 });
 
 window.etfRefresh = function () {

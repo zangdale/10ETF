@@ -1,0 +1,10 @@
+[package]
+name = "block"
+version = "0.1.6"
+authors = ["Steven Sheldon"]
+edition = "2018"
+description = "Rust interface for Apple's C language extension of blocks (local compat patch)."
+keywords = ["blocks", "osx", "ios", "objective-c"]
+readme = "README.md"
+repository = "http://github.com/SSheldon/rust-block"
+license = "MIT"

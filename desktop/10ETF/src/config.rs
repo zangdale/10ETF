@@ -12,6 +12,9 @@ pub struct AppConfig {
     /// 旧配置里的端口，UDS 服务不使用
     #[serde(default = "default_port")]
     pub port: u16,
+    /// 条件通知
+    #[serde(default)]
+    pub notify: NotifySettings,
 }
 
 fn default_port() -> u16 {
@@ -25,6 +28,7 @@ impl Default for AppConfig {
             etf_hold_dir: hold,
             kline_dir: kline,
             port: default_port(),
+            notify: NotifySettings::default(),
         }
     }
 }
@@ -68,6 +72,7 @@ impl AppConfig {
         if self.kline_dir.as_os_str().is_empty() {
             self.kline_dir = kline;
         }
+        self.notify.normalize();
     }
 
     pub fn etf_hold_json(&self) -> PathBuf {
@@ -80,6 +85,122 @@ impl AppConfig {
 
     pub fn kline_info(&self) -> PathBuf {
         self.kline_dir.join("info.json")
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct NotifySettings {
+    /// 总开关：关闭后不发送任何条件通知
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub rules: Vec<NotifyRule>,
+}
+
+impl NotifySettings {
+    fn normalize(&mut self) {
+        for rule in &mut self.rules {
+            rule.normalize();
+        }
+        self.rules.retain(|r| !r.code.trim().is_empty());
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotifyRule {
+    #[serde(default = "new_rule_id")]
+    pub id: String,
+    pub code: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub metric: NotifyMetric,
+    #[serde(default)]
+    pub op: NotifyOp,
+    #[serde(default)]
+    pub value: f64,
+    /// 条件持续满足时再次通知的间隔（秒）。0 表示仅在条件从假变真时通知一次。
+    #[serde(default = "default_cooldown")]
+    pub cooldown_secs: u64,
+}
+
+fn new_rule_id() -> String {
+    format!(
+        "r{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    )
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_cooldown() -> u64 {
+    300
+}
+
+impl NotifyRule {
+    fn normalize(&mut self) {
+        self.code = self.code.trim().to_string();
+        if self.id.trim().is_empty() {
+            self.id = new_rule_id();
+        }
+        if self.cooldown_secs > 86_400 {
+            self.cooldown_secs = 86_400;
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum NotifyMetric {
+    #[default]
+    Price,
+    K,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum NotifyOp {
+    #[default]
+    Gt,
+    Gte,
+    Eq,
+    Lte,
+    Lt,
+}
+
+impl NotifyOp {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Gt => ">",
+            Self::Gte => "≥",
+            Self::Eq => "=",
+            Self::Lte => "≤",
+            Self::Lt => "<",
+        }
+    }
+
+    pub fn matches(self, lhs: f64, rhs: f64) -> bool {
+        match self {
+            Self::Gt => lhs > rhs,
+            Self::Gte => lhs >= rhs,
+            Self::Eq => (lhs - rhs).abs() <= 1e-9 * (1.0 + rhs.abs()).max(1.0),
+            Self::Lte => lhs <= rhs,
+            Self::Lt => lhs < rhs,
+        }
+    }
+}
+
+impl NotifyMetric {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Price => "价格",
+            Self::K => "K值",
+        }
     }
 }
 
@@ -118,4 +239,27 @@ fn discover_data_dirs() -> (PathBuf, PathBuf) {
     }
     let fallback = PathBuf::from(".");
     (fallback.clone(), fallback.join("kline"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notify_op_compare() {
+        assert!(NotifyOp::Gt.matches(2.0, 1.0));
+        assert!(!NotifyOp::Gt.matches(1.0, 1.0));
+        assert!(NotifyOp::Gte.matches(1.0, 1.0));
+        assert!(NotifyOp::Eq.matches(1.0, 1.0));
+        assert!(NotifyOp::Lte.matches(1.0, 1.0));
+        assert!(NotifyOp::Lt.matches(0.9, 1.0));
+    }
+
+    #[test]
+    fn old_config_without_notify_deserializes() {
+        let text = r#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","port":18765}"#;
+        let cfg: AppConfig = serde_json::from_str(text).unwrap();
+        assert!(!cfg.notify.enabled);
+        assert!(cfg.notify.rules.is_empty());
+    }
 }

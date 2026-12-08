@@ -457,8 +457,7 @@ void etfActivateOtherInstance(void) {
 	pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
 	NSString *bundleID = [NSBundle mainBundle].bundleIdentifier;
 	NSString *exec = [NSBundle mainBundle].executablePath;
-	NSApplicationActivationOptions options =
-		NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps;
+	NSApplicationActivationOptions options = NSApplicationActivateAllWindows;
 	for (NSRunningApplication *app in [NSWorkspace sharedWorkspace].runningApplications) {
 		if (app.processIdentifier == selfPid) {
 			continue;

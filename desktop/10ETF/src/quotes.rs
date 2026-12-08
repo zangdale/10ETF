@@ -11,6 +11,7 @@ use gpui::Global;
 use parking_lot::Mutex;
 use serde_json::Value;
 
+use crate::alerts::AlertTracker;
 use crate::config::AppConfig;
 use crate::data::{
     Etf, KDJ_PERIOD, calc_kdj_k, load_etfs, load_local_kline_bars, merge_today_bar,
@@ -126,11 +127,12 @@ pub fn start_polling(config: AppConfig) -> AppState {
                 .build()
                 .expect("http client");
             let mut kline_cache: HashMap<String, Vec<crate::data::KlineBar>> = HashMap::new();
-            poll_once(&client, &board, &mut kline_cache);
+            let mut alerts = AlertTracker::default();
+            poll_once(&client, &board, &mut kline_cache, &mut alerts);
             loop {
                 match rx.recv_timeout(Duration::from_secs(15)) {
                     Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {
-                        poll_once(&client, &board, &mut kline_cache);
+                        poll_once(&client, &board, &mut kline_cache, &mut alerts);
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
@@ -151,6 +153,7 @@ fn poll_once(
     client: &reqwest::blocking::Client,
     board: &SharedBoard,
     kline_cache: &mut HashMap<String, Vec<crate::data::KlineBar>>,
+    alerts: &mut AlertTracker,
 ) {
     let cfg = board.config.lock().clone();
     match load_etfs(&cfg) {
@@ -162,6 +165,7 @@ fn poll_once(
                 keep_premiums(&prev, &mut quotes);
                 attach_kdj(&cfg, client, &mut quotes, kline_cache);
                 keep_kdj(&prev, &mut quotes);
+                alerts.evaluate(&cfg.notify, &quotes);
                 *board.quotes.lock() = quotes;
                 *board.status.lock() = format!("{} 更新", Local::now().format("%H:%M:%S"));
             }

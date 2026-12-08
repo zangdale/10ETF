@@ -202,6 +202,17 @@ fn save_config(state: &ServerState, body: &[u8]) -> (u16, String, String, Vec<u8
     let mut cfg = state.config.lock().clone();
     cfg.etf_hold_dir = PathBuf::from(hold);
     cfg.kline_dir = PathBuf::from(kline);
+    if let Some(notify) = parsed.get("notify") {
+        match serde_json::from_value::<crate::config::NotifySettings>(notify.clone()) {
+            Ok(n) => cfg.notify = n,
+            Err(err) => {
+                let body = serde_json::json!({ "error": format!("通知配置无效: {err}") })
+                    .to_string()
+                    .into_bytes();
+                return (400, json, "no-store".into(), body);
+            }
+        }
+    }
     cfg.normalize();
     if let Err(err) = cfg.save() {
         let body = serde_json::json!({ "error": err.to_string() }).to_string().into_bytes();
@@ -235,6 +246,7 @@ fn config_body(cfg: &AppConfig) -> Vec<u8> {
         "etf_hold_dir": cfg.etf_hold_dir.display().to_string(),
         "kline_dir": cfg.kline_dir.display().to_string(),
         "config_path": config::config_file().display().to_string(),
+        "notify": cfg.notify,
     })
     .to_string()
     .into_bytes()
@@ -569,6 +581,7 @@ mod tests {
             etf_hold_dir: root.clone(),
             kline_dir: root.join("kline"),
             port: 18765,
+            notify: crate::config::NotifySettings::default(),
         }
     }
 
@@ -614,19 +627,26 @@ mod tests {
         assert!(String::from_utf8_lossy(&quotes.body).contains("\"quotes\""));
         let settings = exchange(&socket, "GET", "/settings.html", b"").unwrap();
         assert_eq!(settings.status, 200);
-        assert!(String::from_utf8_lossy(&settings.body).contains("content=\"settings\""));
+        let settings_text = String::from_utf8_lossy(&settings.body);
+        assert!(settings_text.contains("content=\"settings\""));
+        assert!(settings_text.contains("条件通知"));
+        assert!(settings_text.contains("notify-enabled"));
         let cfg_file = dir.join("config.json");
         unsafe { std::env::set_var("TEN_ETF_CONFIG", &cfg_file) };
         let saved = exchange(
             &socket,
             "POST",
             "/api/config",
-            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline"}"#,
+            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","notify":{"enabled":true,"rules":[{"id":"r1","code":"561580","enabled":true,"metric":"k","op":"lt","value":20,"cooldown_secs":300}]}}"#,
         )
         .unwrap();
         unsafe { std::env::remove_var("TEN_ETF_CONFIG") };
         assert_eq!(saved.status, 200, "{}", String::from_utf8_lossy(&saved.body));
-        assert!(String::from_utf8_lossy(&saved.body).contains("/tmp/kline"));
+        let saved_text = String::from_utf8_lossy(&saved.body);
+        assert!(saved_text.contains("/tmp/kline"));
+        assert!(saved_text.contains("\"enabled\":true"));
+        assert!(saved_text.contains("\"metric\":\"k\""));
+        assert!(saved_text.contains("\"op\":\"lt\""));
         let _ = fs::remove_file(&socket);
         let _ = fs::remove_file(&cfg_file);
     }

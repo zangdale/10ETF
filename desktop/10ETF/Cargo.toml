@@ -20,6 +20,7 @@ dirs = "6"
 parking_lot = "0.12"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 wry = "0.58"
+notify-rust = "4"
 
 [build-dependencies]
 cc = "1"
@@ -32,3 +33,5 @@ gpui_platform = { git = "https://github.com/zed-industries/zed.git", rev = "8166
 
 [patch.crates-io]
 gpui = { git = "https://github.com/zed-industries/zed.git", rev = "8166e3d7b8b42d8aaf4d4dee7fcd25ab4ec65105", version = "=0.2.2" }
+# cocoa/metal 仍依赖废弃的 block 0.1.6；uninhabited static 在未来 Rust 会硬错误。
+block = { path = "vendor/block" }

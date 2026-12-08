@@ -1,5 +1,6 @@
 //! 10ETF tray + GPUI 窗口。页面由 WebView 加载 UDS 上的 HTML。
 
+mod alerts;
 mod config;
 mod data;
 mod icon;
