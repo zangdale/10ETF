@@ -82,8 +82,9 @@ impl AppState {
 
     pub fn tooltip(&self) -> String {
         let quotes = self.quotes();
+        let hidden = self.config.lock().menu_hidden_set();
         let mut tip = "10ETF 今日涨幅".to_string();
-        if let Some(q) = quotes.first() {
+        if let Some(q) = quotes.iter().find(|q| !hidden.contains(&q.code)) {
             tip = format!(
                 "{tip} · {} {} {} {}",
                 q.name,

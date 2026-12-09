@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -15,6 +16,9 @@ pub struct AppConfig {
     /// 条件通知
     #[serde(default)]
     pub notify: NotifySettings,
+    /// 菜单栏「今日涨幅」显示
+    #[serde(default)]
+    pub menu: MenuSettings,
 }
 
 fn default_port() -> u16 {
@@ -29,6 +33,7 @@ impl Default for AppConfig {
             kline_dir: kline,
             port: default_port(),
             notify: NotifySettings::default(),
+            menu: MenuSettings::default(),
         }
     }
 }
@@ -73,6 +78,11 @@ impl AppConfig {
             self.kline_dir = kline;
         }
         self.notify.normalize();
+        self.menu.normalize();
+    }
+
+    pub fn menu_hidden_set(&self) -> HashSet<String> {
+        self.menu.hidden.iter().cloned().collect()
     }
 
     pub fn etf_hold_json(&self) -> PathBuf {
@@ -85,6 +95,29 @@ impl AppConfig {
 
     pub fn kline_info(&self) -> PathBuf {
         self.kline_dir.join("info.json")
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MenuSettings {
+    /// 不在菜单栏「今日涨幅」中显示的 ETF 代码
+    #[serde(default)]
+    pub hidden: Vec<String>,
+}
+
+impl MenuSettings {
+    fn normalize(&mut self) {
+        let mut seen = HashSet::new();
+        self.hidden = self
+            .hidden
+            .iter()
+            .map(|code| code.trim().to_string())
+            .filter(|code| !code.is_empty() && seen.insert(code.clone()))
+            .collect();
+    }
+
+    pub fn is_visible(&self, code: &str) -> bool {
+        !self.hidden.iter().any(|c| c == code)
     }
 }
 
@@ -261,5 +294,22 @@ mod tests {
         let cfg: AppConfig = serde_json::from_str(text).unwrap();
         assert!(!cfg.notify.enabled);
         assert!(cfg.notify.rules.is_empty());
+        assert!(cfg.menu.hidden.is_empty());
+        assert!(cfg.menu.is_visible("561580"));
+    }
+
+    #[test]
+    fn menu_hidden_normalizes() {
+        let mut cfg = AppConfig::default();
+        cfg.menu.hidden = vec![
+            " 561580 ".into(),
+            "".into(),
+            "561580".into(),
+            "159915".into(),
+        ];
+        cfg.menu.normalize();
+        assert_eq!(cfg.menu.hidden, vec!["561580", "159915"]);
+        assert!(!cfg.menu.is_visible("561580"));
+        assert!(cfg.menu.is_visible("513100"));
     }
 }

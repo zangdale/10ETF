@@ -47,6 +47,27 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .rule .on { width: 18px; height: 18px; accent-color: var(--gold); }
 .rule .remove { padding: 6px 8px; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
+.menu-etfs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+.menu-etf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.menu-etf:hover { background: #172033; }
+.menu-etf input { width: 16px; height: 16px; accent-color: var(--gold); flex: 0 0 auto; }
+.menu-etf .name { flex: 1; min-width: 0; }
+.menu-etf .code { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.menu-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 820px) {
   .rule {
     grid-template-columns: auto 1fr 1fr;
@@ -77,6 +98,18 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
         <input id="kline" type="text" spellcheck="false">
         <button type="button" id="pick-kline">选择文件夹</button>
     </div>
+
+    <hr class="sep">
+    <p class="section-title">菜单栏今日涨幅</p>
+    <p class="hint">勾选要在菜单栏「今日涨幅」中显示的 ETF。隐藏后仍会拉取行情，条件通知不受影响。</p>
+    <div class="rules-head">
+        <label>显示列表</label>
+        <div class="menu-actions">
+            <button type="button" class="ghost" id="menu-show-all">全部显示</button>
+            <button type="button" class="ghost" id="menu-hide-all">全部隐藏</button>
+        </div>
+    </div>
+    <div class="menu-etfs" id="menu-etfs"></div>
 
     <hr class="sep">
     <p class="section-title">条件通知</p>
@@ -126,7 +159,9 @@ const PERIODS = [
 
 let etfs = [];
 let rules = [];
+let menuHidden = new Set();
 let ruleSeq = 0;
+const menuEtfsEl = document.getElementById("menu-etfs");
 
 function uid() {
     ruleSeq += 1;
@@ -177,6 +212,29 @@ function defaultRule() {
         value: 1,
         cooldown_secs: 300
     };
+}
+
+function renderMenuEtfs() {
+    if (!etfs.length) {
+        menuEtfsEl.innerHTML = '<p class="empty">暂无 ETF 列表，请先确认 kline 目录含 info.json。</p>';
+        return;
+    }
+    menuEtfsEl.innerHTML = etfs.map((e) => {
+        const checked = menuHidden.has(e.code) ? "" : " checked";
+        return `<label class="menu-etf">
+            <input type="checkbox" data-code="${e.code}"${checked}>
+            <span class="name">${e.name}</span>
+            <span class="code">${e.code}</span>
+        </label>`;
+    }).join("");
+}
+
+function readMenuHiddenFromDom() {
+    const next = new Set();
+    menuEtfsEl.querySelectorAll('input[type="checkbox"][data-code]').forEach((input) => {
+        if (!input.checked) next.add(input.dataset.code);
+    });
+    menuHidden = next;
 }
 
 function renderRules() {
@@ -252,7 +310,14 @@ async function load() {
         value: Number(r.value) || 0,
         cooldown_secs: Number.isFinite(Number(r.cooldown_secs)) ? Number(r.cooldown_secs) : 300
     })) : [];
+    const menu = cfg.menu || {};
+    menuHidden = new Set(
+        (Array.isArray(menu.hidden) ? menu.hidden : [])
+            .map((code) => String(code || "").trim())
+            .filter(Boolean)
+    );
     await loadEtfs();
+    renderMenuEtfs();
     renderRules();
 }
 
@@ -276,7 +341,9 @@ async function pick(which, input) {
             msg.textContent = which === "hold" ? "已选择 etf_hold 目录，尚未保存。" : "已选择 kline 目录，尚未保存。";
             if (which === "kline") {
                 await loadEtfs();
+                readMenuHiddenFromDom();
                 readRulesFromDom();
+                renderMenuEtfs();
                 renderRules();
             }
         } else {
@@ -289,6 +356,14 @@ async function pick(which, input) {
 
 document.getElementById("pick-hold").addEventListener("click", () => pick("hold", hold));
 document.getElementById("pick-kline").addEventListener("click", () => pick("kline", kline));
+document.getElementById("menu-show-all").addEventListener("click", () => {
+    menuHidden = new Set();
+    renderMenuEtfs();
+});
+document.getElementById("menu-hide-all").addEventListener("click", () => {
+    menuHidden = new Set(etfs.map((e) => e.code));
+    renderMenuEtfs();
+});
 document.getElementById("add-rule").addEventListener("click", () => {
     readRulesFromDom();
     rules.push(defaultRule());
@@ -306,10 +381,14 @@ rulesEl.addEventListener("click", (ev) => {
 });
 document.getElementById("save").addEventListener("click", async () => {
     msg.textContent = "正在保存…";
+    readMenuHiddenFromDom();
     readRulesFromDom();
     const payload = {
         etf_hold_dir: hold.value.trim(),
         kline_dir: kline.value.trim(),
+        menu: {
+            hidden: Array.from(menuHidden)
+        },
         notify: {
             enabled: notifyEnabled.checked,
             rules: rules.filter((r) => r.code)
@@ -330,8 +409,15 @@ document.getElementById("save").addEventListener("click", async () => {
     const notify = data.notify || {};
     notifyEnabled.checked = !!notify.enabled;
     rules = Array.isArray(notify.rules) ? notify.rules : rules;
+    const menu = data.menu || {};
+    menuHidden = new Set(
+        (Array.isArray(menu.hidden) ? menu.hidden : [])
+            .map((code) => String(code || "").trim())
+            .filter(Boolean)
+    );
+    renderMenuEtfs();
     renderRules();
-    msg.textContent = "已保存。通知规则会在下次行情刷新时生效。";
+    msg.textContent = "已保存。菜单显示与通知规则会在下次刷新时生效。";
 });
 
 window.etfRefresh = function () {

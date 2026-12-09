@@ -198,12 +198,18 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
     let quotes = state.quotes();
     let indices = state.indices();
     let status = state.status_line();
+    let hidden = state.config.lock().menu_hidden_set();
 
     let mut items = Vec::new();
     items.push(MenuItem::action("打开主页面", OpenApp));
     items.push(MenuItem::separator());
     items.push(MenuItem::action("今日涨幅", NoAction).disabled(true));
 
+    let visible: Vec<_> = quotes
+        .iter()
+        .filter(|q| !hidden.contains(&q.code))
+        .take(16)
+        .collect();
     if quotes.is_empty() {
         let title = if status.is_empty() {
             "正在获取行情…".to_string()
@@ -211,8 +217,10 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
             status.clone()
         };
         items.push(MenuItem::action(title, NoAction).disabled(true));
+    } else if visible.is_empty() {
+        items.push(MenuItem::action("已全部隐藏（可在设置中开启）", NoAction).disabled(true));
     } else {
-        for (i, q) in quotes.iter().enumerate().take(16) {
+        for (i, q) in visible.into_iter().enumerate() {
             items.push(MenuItem::action(
                 row_title(i + 1, q),
                 OpenQuote { idx: i },

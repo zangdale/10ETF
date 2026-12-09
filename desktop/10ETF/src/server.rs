@@ -213,6 +213,17 @@ fn save_config(state: &ServerState, body: &[u8]) -> (u16, String, String, Vec<u8
             }
         }
     }
+    if let Some(menu) = parsed.get("menu") {
+        match serde_json::from_value::<crate::config::MenuSettings>(menu.clone()) {
+            Ok(m) => cfg.menu = m,
+            Err(err) => {
+                let body = serde_json::json!({ "error": format!("菜单配置无效: {err}") })
+                    .to_string()
+                    .into_bytes();
+                return (400, json, "no-store".into(), body);
+            }
+        }
+    }
     cfg.normalize();
     if let Err(err) = cfg.save() {
         let body = serde_json::json!({ "error": err.to_string() }).to_string().into_bytes();
@@ -248,6 +259,7 @@ fn config_body(cfg: &AppConfig) -> Vec<u8> {
         "kline_dir": cfg.kline_dir.display().to_string(),
         "config_path": config::config_file().display().to_string(),
         "notify": cfg.notify,
+        "menu": cfg.menu,
     })
     .to_string()
     .into_bytes()
@@ -583,6 +595,7 @@ mod tests {
             kline_dir: root.join("kline"),
             port: 18765,
             notify: crate::config::NotifySettings::default(),
+            menu: crate::config::MenuSettings::default(),
         }
     }
 
@@ -632,13 +645,15 @@ mod tests {
         assert!(settings_text.contains("content=\"settings\""));
         assert!(settings_text.contains("条件通知"));
         assert!(settings_text.contains("notify-enabled"));
+        assert!(settings_text.contains("菜单栏今日涨幅"));
+        assert!(settings_text.contains("menu-etfs"));
         let cfg_file = dir.join("config.json");
         unsafe { std::env::set_var("TEN_ETF_CONFIG", &cfg_file) };
         let saved = exchange(
             &socket,
             "POST",
             "/api/config",
-            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","notify":{"enabled":true,"rules":[{"id":"r1","code":"561580","enabled":true,"metric":"k","op":"lt","value":20,"cooldown_secs":300}]}}"#,
+            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","notify":{"enabled":true,"rules":[{"id":"r1","code":"561580","enabled":true,"metric":"k","op":"lt","value":20,"cooldown_secs":300}]},"menu":{"hidden":["561580"]}}"#,
         )
         .unwrap();
         unsafe { std::env::remove_var("TEN_ETF_CONFIG") };
@@ -648,6 +663,8 @@ mod tests {
         assert!(saved_text.contains("\"enabled\":true"));
         assert!(saved_text.contains("\"metric\":\"k\""));
         assert!(saved_text.contains("\"op\":\"lt\""));
+        assert!(saved_text.contains("\"hidden\""));
+        assert!(saved_text.contains("561580"));
         let _ = fs::remove_file(&socket);
         let _ = fs::remove_file(&cfg_file);
     }
