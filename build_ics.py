@@ -150,14 +150,14 @@ def build_event(
     day_pct = a["pct"] - prev_a["pct"] if prev_a and prev_a["pct"] == prev_a["pct"] and a["pct"] == a["pct"] else float("nan")
 
     summary = (
-        f"{fmt_money(day_pnl)} ({fmt_pct(day_pct)})"
-        f"·{fmt_money(a['pnl'])} ({fmt_pct(a['pct'])})"
+        f"{fmt_money(day_pnl)}({fmt_pct(day_pct)})"
+        f"/{fmt_money(a['pnl'])}({fmt_pct(a['pct'])})"
     )
 
     lines = [
         f"【账户】",
-        f"今盈 {fmt_money(day_pnl)} {fmt_pct(day_pct)}",
-        f"总盈 {fmt_money(a['pnl'])} {fmt_pct(a['pct'])}",
+        f"今盈 {fmt_money(day_pnl)}({fmt_pct(day_pct)})",
+        f"总盈 {fmt_money(a['pnl'])}({fmt_pct(a['pct'])})",
         f"总资产 {fmt_money(a['total'])}",
         f"总市值 {fmt_money(a['mv'])}",
         "",
@@ -181,7 +181,7 @@ def build_event(
             d_pnl = float("nan")
             d_pct = float("nan")
         lines.append(
-            f"{name} {fmt_pct(d_pct)} / {fmt_money(d_pnl)} · {fmt_pct(pct)} / {fmt_money(pnl)}"
+            f"{name} {fmt_pct(d_pct)}({fmt_money(d_pnl)})/{fmt_pct(pct)}({fmt_money(pnl)})"
         )
 
     desc = "\n".join(lines)
