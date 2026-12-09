@@ -1,4 +1,4 @@
-.PHONY: hold kline serve run tray tray-build tray-rust tray-rust-build
+.PHONY: hold kline ics serve run data tray tray-build tray-rust tray-rust-build
 
 PORT ?= 8080
 
@@ -21,6 +21,10 @@ hold:
 	@test -x "$(ADB_PATH)" || (echo "找不到可执行文件: $(ADB_PATH)" && exit 1)
 	python3 fetch_hold.py
 
+# 由 etf_hold/*.json 生成上涨（红）与下跌（绿）两份日历：/ics/up 、/ics/down
+ics:
+	python3 build_ics.py
+
 # 拉取 10 只 ETF 日 K（东财失败时改用腾讯），写入 kline/yyyy/code.json 与 kline/info.json；分红记在对应交易日的 dps
 # 默认增量；全量：make kline FULL=1
 kline:
@@ -39,6 +43,8 @@ serve:
 	python3 serve.py $(PORT)
 
 run: serve
+
+data: kline hold ics
 
 # 菜单栏显示 10 只 ETF 今日涨幅（点击图标展开；Ctrl+C 结束）
 tray:

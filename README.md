@@ -33,6 +33,21 @@ make kline FULL=1
 - `kline/yyyy/code.json`：按年保存的日 K（open/high/low/close/volume）
 - `kline/info.json`：每只 ETF 的数据起止日期与条数
 
+## 日历订阅（Mac）
+
+由 `etf_hold/*.json` 生成全日事件，含账户每日/总盈利与涨幅，以及各 ETF 日/总涨幅与金额：
+
+```bash
+make ics
+```
+
+按账户当日盈亏拆成两份日历（平盘不写入）：
+
+- 上涨（红）：`webcal://你的域名/ics/up`
+- 下跌（绿）：`webcal://你的域名/ics/down`
+
+macOS「日历」→ 文件 → 新建日历订阅，两份都订上。`make hold` 成功后也会自动刷新。
+
 ## 本地预览
 
 ```bash

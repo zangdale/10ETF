@@ -21,6 +21,9 @@ etf_meta.json
 etf_metrics.json
 .adb/
 *.csv
+calendar.ics
+calendar-up.ics
+calendar-down.ics
 
 # Logs
 *.log

@@ -38,7 +38,14 @@ class Handler(SimpleHTTPRequestHandler):
     def end_headers(self) -> None:
         path = urlparse(self.path).path
         if path != "/etf_hold/index.json":
-            if path in ("/sw.js", "/data-cache.js") or path.endswith(".html"):
+            if path in (
+                "/sw.js",
+                "/data-cache.js",
+                "/ics/up",
+                "/ics/down",
+                "/calendar-up.ics",
+                "/calendar-down.ics",
+            ) or path.endswith(".html"):
                 self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
@@ -58,6 +65,27 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        ics_map = {
+            "/ics/up": ROOT / "calendar-up.ics",
+            "/ics/up/": ROOT / "calendar-up.ics",
+            "/calendar-up.ics": ROOT / "calendar-up.ics",
+            "/ics/down": ROOT / "calendar-down.ics",
+            "/ics/down/": ROOT / "calendar-down.ics",
+            "/calendar-down.ics": ROOT / "calendar-down.ics",
+        }
+        if path in ics_map:
+            ics = ics_map[path]
+            if ics.is_file():
+                body = ics.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/calendar; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_error(404, "run: make ics")
             return
         super().do_GET()
 

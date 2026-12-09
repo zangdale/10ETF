@@ -661,6 +661,18 @@
     <footer class="site-footer">
         <a href="https://space.bilibili.com/278413353" target="_blank" rel="noopener noreferrer">Bilibili</a>
         <a href="https://github.com/zangdale" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/ics/up" id="cal-up" title="上涨日，日历为红色">上涨日历</a>
+        <a href="/ics/down" id="cal-down" title="下跌日，日历为绿色">下跌日历</a>
+        <script>
+            (function () {
+                var scheme = location.protocol === 'https:' ? 'webcal://' : 'http://';
+                var host = location.host || 'localhost';
+                var up = document.getElementById('cal-up');
+                var down = document.getElementById('cal-down');
+                if (up) up.href = scheme + host + '/ics/up';
+                if (down) down.href = scheme + host + '/ics/down';
+            })();
+        </script>
     </footer>
     <dialog id="jumpDialog" class="jump-dialog" aria-labelledby="jumpDialogTitle">
         <h3 id="jumpDialogTitle">选择打开方式</h3>
