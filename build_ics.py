@@ -17,6 +17,16 @@ OUT_DOWN = ROOT / "calendar-down.ics"
 COLOR_UP = "#FF3B30"
 COLOR_DOWN = "#34C759"
 
+NAME_MAP = {
+    "100红利": "低波",
+    "巴西ETF": "巴西",
+    "央企红利": "央企",
+    "中证红利": "中证",
+    "纳指ETF": "纳指",
+    "黄金ETF": "黄金",
+    "标普ETF": "标普",
+}
+
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -137,8 +147,8 @@ def build_event(
     day_pct = a["pct"] - prev_a["pct"] if prev_a and prev_a["pct"] == prev_a["pct"] and a["pct"] == a["pct"] else float("nan")
 
     summary = (
-        f"10ETF 日盈 {fmt_money(day_pnl)} ({fmt_pct(day_pct)})"
-        f" · 总盈 {fmt_money(a['pnl'])} ({fmt_pct(a['pct'])})"
+        f"{fmt_money(day_pnl)} ({fmt_pct(day_pct)})"
+        f"·{fmt_money(a['pnl'])} ({fmt_pct(a['pct'])})"
     )
 
     lines = [
@@ -147,7 +157,8 @@ def build_event(
         f"每日涨幅 {fmt_pct(day_pct)}",
         f"总盈利 {fmt_money(a['pnl'])}",
         f"总涨幅 {fmt_pct(a['pct'])}",
-        f"总资产 {fmt_money(a['total'])} · 总市值 {fmt_money(a['mv'])}",
+        f"总资产 {fmt_money(a['total'])}",
+        f"总市值 {fmt_money(a['mv'])}",
         "",
         "【分 ETF】涨幅/金额（日 | 总）",
     ]
@@ -158,6 +169,7 @@ def build_event(
     for code in codes:
         it = cur_items[code]
         name = str(it.get("name") or code).strip() or code
+        name = NAME_MAP.get(name, name)
         pnl = float(it.get("pnl") or 0)
         pct = float(it.get("pnl_pct") or 0)
         prev_it = prev_items.get(code)
@@ -168,7 +180,7 @@ def build_event(
             d_pnl = float("nan")
             d_pct = float("nan")
         lines.append(
-            f"{name}[{code}] 日 {fmt_pct(d_pct)} / {fmt_money(d_pnl)} · 总 {fmt_pct(pct)} / {fmt_money(pnl)}"
+            f"{name} {fmt_pct(d_pct)} / {fmt_money(d_pnl)} · {fmt_pct(pct)} / {fmt_money(pnl)}"
         )
 
     desc = "\n".join(lines)

@@ -33,7 +33,7 @@
     },
     {
       "code": "513870",
-      "name": "纳指指数",
+      "name": "纳指ETF",
       "amount": 4200,
       "available": 4200,
       "cost": 1.884,
@@ -93,7 +93,7 @@
     },
     {
       "code": "518680",
-      "name": "金ETF",
+      "name": "黄金ETF",
       "amount": 400,
       "available": 400,
       "cost": 8.77,
