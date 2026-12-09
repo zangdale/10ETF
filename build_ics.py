@@ -156,10 +156,8 @@ def build_event(
 
     lines = [
         f"【账户】",
-        f"每日盈利 {fmt_money(day_pnl)}",
-        f"每日涨幅 {fmt_pct(day_pct)}",
-        f"总盈利 {fmt_money(a['pnl'])}",
-        f"总涨幅 {fmt_pct(a['pct'])}",
+        f"今盈 {fmt_money(day_pnl)} {fmt_pct(day_pct)}",
+        f"总盈 {fmt_money(a['pnl'])} {fmt_pct(a['pct'])}",
         f"总资产 {fmt_money(a['total'])}",
         f"总市值 {fmt_money(a['mv'])}",
         "",
