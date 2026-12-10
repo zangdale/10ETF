@@ -437,17 +437,27 @@ static void etfBringToFront(void) {
 	}
 	[app setActivationPolicy:NSApplicationActivationPolicyRegular];
 	[app activateIgnoringOtherApps:YES];
+	NSMutableArray<NSWindow *> *candidates = [NSMutableArray array];
 	NSWindow *target = nil;
 	for (NSWindow *window in app.windows) {
 		if (![window canBecomeKeyWindow]) {
 			continue;
 		}
 		if ([window.title isEqualToString:@"10ETF"]) {
-			target = window;
-			break;
+			[candidates addObject:window];
+			if (target == nil) {
+				target = window;
+			}
+			continue;
 		}
 		if (target == nil) {
 			target = window;
+		}
+	}
+	// 先把其它候选窗口抬起来，最后再 key 主窗口，避免重复点击时留在后面。
+	for (NSWindow *window in candidates) {
+		if (window != target) {
+			[window orderFront:nil];
 		}
 	}
 	[target makeKeyAndOrderFront:nil];

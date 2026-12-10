@@ -397,8 +397,8 @@
         }
         #total-value-grid.hist-grid { grid-template-columns: 1fr; }
         @media (min-width: 1100px) {
-            #summary-grid.hist-grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
-            #range-grid.hist-grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
+            #summary-grid.hist-grid { grid-template-columns: 1fr 1fr; }
+            #range-grid.hist-grid { grid-template-columns: 1fr 1fr; }
             #hist-grid.hist-grid { grid-template-columns: 1fr 1fr; }
         }
         .chart-container {
@@ -546,8 +546,8 @@
             </div>
             <div class="range-bar">
                 <button type="button" class="range-btn" data-range="all">全部</button>
-                <button type="button" class="range-btn active" data-range="month">本月</button>
-                <button type="button" class="range-btn" data-range="year">本年</button>
+                <button type="button" class="range-btn" data-range="month">本月</button>
+                <button type="button" class="range-btn active" data-range="year">本年</button>
                 <button type="button" class="range-btn" data-range="1y">一年</button>
                 <div class="range-dates">
                     <label>从 <input type="date" id="range-from"></label>
@@ -884,7 +884,7 @@
         let accountByDate = {};
         let names = {};
         let allDates = [];
-        let activeRange = 'month';
+        let activeRange = 'year';
         const charts = {};
         const chartSeries = {};
         let fsSourceId = '';
@@ -1834,7 +1834,7 @@
 
             if (!await loadHistorySeries()) return;
             buildGrid();
-            setRange('month');
+            setRange('year');
             let lastTier = screenTier();
             window.addEventListener('resize', () => {
                 window.clearTimeout(window.__10etfResize);

@@ -256,21 +256,48 @@ fn focus_main_window() {
     }
 }
 
+fn existing_app_windows(cx: &App) -> Vec<WindowHandle<AppWindow>> {
+    let mut handles: Vec<WindowHandle<AppWindow>> = cx
+        .windows()
+        .into_iter()
+        .filter_map(|handle| handle.downcast::<AppWindow>())
+        .collect();
+    if let Some(preferred) = cx.try_global::<OpenWindow>().map(|w| w.0) {
+        if let Some(idx) = handles.iter().position(|h| *h == preferred) {
+            handles.swap(0, idx);
+        }
+    }
+    handles
+}
+
+fn raise_app_window(handle: WindowHandle<AppWindow>, page: PageKind, cx: &mut App) -> bool {
+    if handle
+        .update(cx, |view, window, cx| {
+            view.set_page(page, cx);
+            window.activate_window();
+        })
+        .is_err()
+    {
+        return false;
+    }
+    cx.set_global(OpenWindow(handle));
+    cx.activate(true);
+    focus_main_window();
+    set_dock_visible(true);
+    true
+}
+
 pub fn open_app_window(cx: &mut App, page: PageKind) {
-    if let Some(handle) = cx.try_global::<OpenWindow>().map(|w| w.0) {
-        if handle
-            .update(cx, |view, window, cx| {
-                view.set_page(page, cx);
-                window.activate_window();
-            })
-            .is_ok()
-        {
-            cx.activate(true);
-            focus_main_window();
-            set_dock_visible(true);
+    let existing = existing_app_windows(cx);
+    if let Some(primary) = existing.first().copied() {
+        for extra in existing.into_iter().skip(1) {
+            let _ = extra.update(cx, |_, window, _| window.remove_window());
+        }
+        if raise_app_window(primary, page, cx) {
             return;
         }
     }
+
     let bounds = Bounds::centered(None, size(px(1180.), px(750.)), cx);
     let Ok(handle) = cx.open_window(
         WindowOptions {
@@ -296,9 +323,17 @@ pub fn open_app_window(cx: &mut App, page: PageKind) {
     ) else {
         return;
     };
-    cx.set_global(OpenWindow(handle));
-    let _ = handle.update(cx, |_, window, _| window.activate_window());
-    cx.activate(true);
-    focus_main_window();
-    set_dock_visible(true);
+    let _ = raise_app_window(handle, page, cx);
+}
+
+pub fn clear_open_window_if_gone(cx: &mut App) {
+    let still_open = existing_app_windows(cx).into_iter().next();
+    match still_open {
+        Some(handle) => cx.set_global(OpenWindow(handle)),
+        None => {
+            if cx.has_global::<OpenWindow>() {
+                cx.remove_global::<OpenWindow>();
+            }
+        }
+    }
 }

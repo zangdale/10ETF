@@ -110,6 +110,7 @@ fn setup(cx: &mut App) -> anyhow::Result<()> {
     ui::install_dock_icon();
     // 只有窗口开着才出现在程序坞；关掉窗口后回到菜单栏应用。
     std::mem::forget(cx.on_window_closed(|cx, _| {
+        ui::clear_open_window_if_gone(cx);
         if cx.windows().is_empty() {
             ui::set_dock_visible(false);
         }

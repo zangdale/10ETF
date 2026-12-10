@@ -193,8 +193,8 @@ function render() {
     document.getElementById("cards").innerHTML =
         '<div class="card">' + card("总资产", money(snap.total)) + card("总市值", money(snap.totalValue)) + "</div>" +
         '<div class="card">' + card("成本", money(snap.costSum)) + "</div>" +
-        '<div class="card">' + card("浮动盈亏", signed(money(snap.floatProfit), snap.floatProfit)) + card("盈亏比例", signed(pctText(pnlPct), pnlPct)) + "</div>" +
         '<div class="card">' + card("可用资金", money(snap.available)) + "</div>" +
+        '<div class="card">' + card("浮动盈亏", signed(money(snap.floatProfit), snap.floatProfit)) + card("盈亏比例", signed(pctText(pnlPct), pnlPct)) + "</div>" +
         '<div class="card">' + card("今日盈亏", anyDay ? signed(money(todayPnl), todayPnl) : "—") + card("今日涨幅", todayPct == null ? "—" : signed(pctText(todayPct), todayPct)) + "</div>";
 
     const palette = ["#3b8a8a", "#c9a84c", "#8ab4c8", "#e3c163", "#9478c8", "#4caf50", "#e57373", "#ff9800", "#42a5f5", "#ba68c8"];
