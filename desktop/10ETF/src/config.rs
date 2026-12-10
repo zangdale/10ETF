@@ -116,6 +116,7 @@ impl MenuSettings {
             .collect();
     }
 
+    #[cfg(test)]
     pub fn is_visible(&self, code: &str) -> bool {
         !self.hidden.iter().any(|c| c == code)
     }
