@@ -271,7 +271,7 @@ pub fn open_app_window(cx: &mut App, page: PageKind) {
             return;
         }
     }
-    let bounds = Bounds::centered(None, size(px(1080.), px(800.)), cx);
+    let bounds = Bounds::centered(None, size(px(1180.), px(750.)), cx);
     let Ok(handle) = cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
