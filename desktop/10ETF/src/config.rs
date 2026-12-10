@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
+use chrono::Timelike;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,22 +123,83 @@ impl MenuSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotifySettings {
     /// 总开关：关闭后不发送任何条件通知
     #[serde(default)]
     pub enabled: bool,
+    /// 允许通知的开始时间（本地时区，HH:MM）。与 active_end 任一为空则不限制时段。
+    #[serde(default)]
+    pub active_start: String,
+    /// 允许通知的结束时间（本地时区，HH:MM）。时段外不发送通知。
+    #[serde(default)]
+    pub active_end: String,
     #[serde(default)]
     pub rules: Vec<NotifyRule>,
 }
 
+impl Default for NotifySettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            active_start: String::new(),
+            active_end: String::new(),
+            rules: Vec::new(),
+        }
+    }
+}
+
 impl NotifySettings {
     fn normalize(&mut self) {
+        self.active_start = normalize_hm(&self.active_start).unwrap_or_default();
+        self.active_end = normalize_hm(&self.active_end).unwrap_or_default();
         for rule in &mut self.rules {
             rule.normalize();
         }
         self.rules.retain(|r| !r.code.trim().is_empty());
     }
+
+    /// 当前本地时间是否在允许通知的时间段内。
+    pub fn in_active_window(&self) -> bool {
+        self.in_active_window_at(chrono::Local::now().time())
+    }
+
+    /// 指定时刻是否在允许通知的时间段内。起止任一为空视为全天；起止相同视为全天。
+    pub fn in_active_window_at(&self, now: chrono::NaiveTime) -> bool {
+        let Some(start) = parse_hm(&self.active_start) else {
+            return true;
+        };
+        let Some(end) = parse_hm(&self.active_end) else {
+            return true;
+        };
+        if start == end {
+            return true;
+        }
+        let now_mins = now.num_seconds_from_midnight() / 60;
+        let start_mins = start.num_seconds_from_midnight() / 60;
+        let end_mins = end.num_seconds_from_midnight() / 60;
+        if start_mins < end_mins {
+            now_mins >= start_mins && now_mins <= end_mins
+        } else {
+            // 跨午夜：例如 22:00–08:00
+            now_mins >= start_mins || now_mins <= end_mins
+        }
+    }
+}
+
+fn parse_hm(s: &str) -> Option<chrono::NaiveTime> {
+    let s = s.trim();
+    if s.is_empty() {
+        return None;
+    }
+    chrono::NaiveTime::parse_from_str(s, "%H:%M")
+        .or_else(|_| chrono::NaiveTime::parse_from_str(s, "%H:%M:%S"))
+        .ok()
+}
+
+fn normalize_hm(s: &str) -> Option<String> {
+    let time = parse_hm(s)?;
+    Some(time.format("%H:%M").to_string())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -295,8 +357,40 @@ mod tests {
         let cfg: AppConfig = serde_json::from_str(text).unwrap();
         assert!(!cfg.notify.enabled);
         assert!(cfg.notify.rules.is_empty());
+        assert!(cfg.notify.active_start.is_empty());
+        assert!(cfg.notify.active_end.is_empty());
+        assert!(cfg.notify.in_active_window());
         assert!(cfg.menu.hidden.is_empty());
         assert!(cfg.menu.is_visible("561580"));
+    }
+
+    #[test]
+    fn notify_active_window() {
+        let mut settings = NotifySettings::default();
+        settings.active_start = "09:30".into();
+        settings.active_end = "15:00".into();
+        settings.normalize();
+
+        let inside = chrono::NaiveTime::from_hms_opt(10, 0, 0).unwrap();
+        let before = chrono::NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+        let after = chrono::NaiveTime::from_hms_opt(15, 1, 0).unwrap();
+        let edge_start = chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap();
+        let edge_end = chrono::NaiveTime::from_hms_opt(15, 0, 30).unwrap();
+        assert!(settings.in_active_window_at(inside));
+        assert!(!settings.in_active_window_at(before));
+        assert!(!settings.in_active_window_at(after));
+        assert!(settings.in_active_window_at(edge_start));
+        assert!(settings.in_active_window_at(edge_end));
+
+        settings.active_start = "22:00".into();
+        settings.active_end = "08:00".into();
+        settings.normalize();
+        let night = chrono::NaiveTime::from_hms_opt(23, 0, 0).unwrap();
+        let early = chrono::NaiveTime::from_hms_opt(7, 0, 0).unwrap();
+        let midday = chrono::NaiveTime::from_hms_opt(12, 0, 0).unwrap();
+        assert!(settings.in_active_window_at(night));
+        assert!(settings.in_active_window_at(early));
+        assert!(!settings.in_active_window_at(midday));
     }
 
     #[test]

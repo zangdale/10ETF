@@ -26,6 +26,14 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .section-title { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; }
 .hint { color: var(--muted); font-size: 12px; margin: 0; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; flex-wrap: wrap; }
+.time-fields { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.time-fields input[type="time"] {
+  width: 118px; flex: 0 0 auto; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
+  color-scheme: dark;
+}
+.time-fields .sep { color: var(--muted); }
 .switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .switch span { position: absolute; inset: 0; background: #2a3548; border-radius: 999px; cursor: pointer; transition: .15s; }
@@ -113,7 +121,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
     <hr class="sep">
     <p class="section-title">条件通知</p>
-    <p class="hint">行情约每 15 秒检查一次。每个 ETF 可单独配置价格或 K 值条件；周期控制条件持续满足时多久再提醒一次。</p>
+    <p class="hint">行情约每 15 秒检查一次。每个 ETF 可单独配置价格或 K 值条件；周期控制条件持续满足时多久再提醒一次。可设置通知时间段，时段外不发送。</p>
     <div class="switch-row">
         <div>
             <div>启用通知</div>
@@ -123,6 +131,17 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
             <input id="notify-enabled" type="checkbox">
             <span></span>
         </label>
+    </div>
+    <div class="time-row">
+        <div>
+            <div>通知时间段</div>
+            <div class="hint">仅在该时段内发送通知（本地时间）。默认 09:30–15:00。</div>
+        </div>
+        <div class="time-fields">
+            <input id="notify-active-start" type="time" title="开始时间">
+            <span class="sep">至</span>
+            <input id="notify-active-end" type="time" title="结束时间">
+        </div>
     </div>
     <div class="rules-head">
         <label>规则列表</label>
@@ -140,6 +159,19 @@ const kline = document.getElementById("kline");
 const msg = document.getElementById("msg");
 const rulesEl = document.getElementById("rules");
 const notifyEnabled = document.getElementById("notify-enabled");
+const notifyActiveStart = document.getElementById("notify-active-start");
+const notifyActiveEnd = document.getElementById("notify-active-end");
+
+function normalizeTimeInput(value, fallback) {
+    const raw = String(value || "").trim();
+    if (!raw) return fallback;
+    const m = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!m) return fallback;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (!Number.isInteger(h) || !Number.isInteger(min) || h > 23 || min > 59) return fallback;
+    return String(h).padStart(2, "0") + ":" + String(min).padStart(2, "0");
+}
 
 const OPS = [
     { value: "gt", label: ">" },
@@ -301,6 +333,8 @@ async function load() {
     document.getElementById("file").textContent = cfg.config_path ? "配置文件 " + cfg.config_path : "";
     const notify = cfg.notify || {};
     notifyEnabled.checked = !!notify.enabled;
+    notifyActiveStart.value = normalizeTimeInput(notify.active_start, "09:30");
+    notifyActiveEnd.value = normalizeTimeInput(notify.active_end, "15:00");
     rules = Array.isArray(notify.rules) ? notify.rules.map((r) => ({
         id: r.id || uid(),
         code: r.code || "",
@@ -391,6 +425,8 @@ document.getElementById("save").addEventListener("click", async () => {
         },
         notify: {
             enabled: notifyEnabled.checked,
+            active_start: normalizeTimeInput(notifyActiveStart.value, ""),
+            active_end: normalizeTimeInput(notifyActiveEnd.value, ""),
             rules: rules.filter((r) => r.code)
         }
     };
@@ -408,6 +444,8 @@ document.getElementById("save").addEventListener("click", async () => {
     kline.value = data.kline_dir || kline.value;
     const notify = data.notify || {};
     notifyEnabled.checked = !!notify.enabled;
+    notifyActiveStart.value = normalizeTimeInput(notify.active_start, "09:30");
+    notifyActiveEnd.value = normalizeTimeInput(notify.active_end, "15:00");
     rules = Array.isArray(notify.rules) ? notify.rules : rules;
     const menu = data.menu || {};
     menuHidden = new Set(

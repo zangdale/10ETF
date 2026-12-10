@@ -645,6 +645,9 @@ mod tests {
         assert!(settings_text.contains("content=\"settings\""));
         assert!(settings_text.contains("条件通知"));
         assert!(settings_text.contains("notify-enabled"));
+        assert!(settings_text.contains("notify-active-start"));
+        assert!(settings_text.contains("notify-active-end"));
+        assert!(settings_text.contains("通知时间段"));
         assert!(settings_text.contains("菜单栏今日涨幅"));
         assert!(settings_text.contains("menu-etfs"));
         let cfg_file = dir.join("config.json");
@@ -653,7 +656,7 @@ mod tests {
             &socket,
             "POST",
             "/api/config",
-            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","notify":{"enabled":true,"rules":[{"id":"r1","code":"561580","enabled":true,"metric":"k","op":"lt","value":20,"cooldown_secs":300}]},"menu":{"hidden":["561580"]}}"#,
+            br#"{"etf_hold_dir":"/tmp/hold","kline_dir":"/tmp/kline","notify":{"enabled":true,"active_start":"09:30","active_end":"15:00","rules":[{"id":"r1","code":"561580","enabled":true,"metric":"k","op":"lt","value":20,"cooldown_secs":300}]},"menu":{"hidden":["561580"]}}"#,
         )
         .unwrap();
         unsafe { std::env::remove_var("TEN_ETF_CONFIG") };
@@ -661,6 +664,8 @@ mod tests {
         let saved_text = String::from_utf8_lossy(&saved.body);
         assert!(saved_text.contains("/tmp/kline"));
         assert!(saved_text.contains("\"enabled\":true"));
+        assert!(saved_text.contains("\"active_start\":\"09:30\""));
+        assert!(saved_text.contains("\"active_end\":\"15:00\""));
         assert!(saved_text.contains("\"metric\":\"k\""));
         assert!(saved_text.contains("\"op\":\"lt\""));
         assert!(saved_text.contains("\"hidden\""));

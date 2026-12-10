@@ -64,6 +64,10 @@ impl AlertTracker {
             if !matched {
                 continue;
             }
+            // 时段外不发送；仍更新匹配状态，避免开市瞬间对已满足条件重复刷屏
+            if !settings.in_active_window() {
+                continue;
+            }
             if !should_fire(rule, was_matched, self.last_fired.get(&rule.id), now) {
                 continue;
             }
@@ -160,13 +164,19 @@ mod tests {
         }
     }
 
+    fn open_settings(rules: Vec<NotifyRule>) -> NotifySettings {
+        NotifySettings {
+            enabled: true,
+            active_start: String::new(),
+            active_end: String::new(),
+            rules,
+        }
+    }
+
     #[test]
     fn rising_edge_when_cooldown_zero() {
         let mut tracker = AlertTracker::default();
-        let settings = NotifySettings {
-            enabled: true,
-            rules: vec![rule("a", NotifyMetric::K, NotifyOp::Lt, 20.0, 0)],
-        };
+        let settings = open_settings(vec![rule("a", NotifyMetric::K, NotifyOp::Lt, 20.0, 0)]);
         let first = tracker.pending_fires(&settings, &[quote("561580", 1.0, 15.0)]);
         assert_eq!(first.len(), 1);
         assert_eq!(tracker.last_matched.get("a"), Some(&true));
@@ -187,7 +197,7 @@ mod tests {
         let mut tracker = AlertTracker::default();
         let settings = NotifySettings {
             enabled: false,
-            rules: vec![rule("a", NotifyMetric::Price, NotifyOp::Gt, 1.0, 0)],
+            ..open_settings(vec![rule("a", NotifyMetric::Price, NotifyOp::Gt, 1.0, 0)])
         };
         let fires = tracker.pending_fires(&settings, &[quote("561580", 2.0, 50.0)]);
         assert!(fires.is_empty());
@@ -197,14 +207,34 @@ mod tests {
     #[test]
     fn price_and_k_operators() {
         let mut tracker = AlertTracker::default();
-        let settings = NotifySettings {
-            enabled: true,
-            rules: vec![
-                rule("p", NotifyMetric::Price, NotifyOp::Gte, 1.2, 0),
-                rule("k", NotifyMetric::K, NotifyOp::Lte, 80.0, 0),
-            ],
-        };
+        let settings = open_settings(vec![
+            rule("p", NotifyMetric::Price, NotifyOp::Gte, 1.2, 0),
+            rule("k", NotifyMetric::K, NotifyOp::Lte, 80.0, 0),
+        ]);
         let fires = tracker.pending_fires(&settings, &[quote("561580", 1.25, 79.0)]);
         assert_eq!(fires.len(), 2);
+    }
+
+    #[test]
+    fn outside_active_window_skips_fire_but_tracks_match() {
+        let mut tracker = AlertTracker::default();
+        let mut settings = open_settings(vec![rule("a", NotifyMetric::K, NotifyOp::Lt, 20.0, 0)]);
+        // 使用一个几乎不可能覆盖「当前时刻」的窄时段，确保此刻在窗外
+        let now = chrono::Local::now().time();
+        let outside = now
+            .overflowing_add_signed(chrono::Duration::hours(2))
+            .0;
+        settings.active_start = outside.format("%H:%M").to_string();
+        settings.active_end = outside
+            .overflowing_add_signed(chrono::Duration::minutes(1))
+            .0
+            .format("%H:%M")
+            .to_string();
+        assert!(!settings.in_active_window());
+
+        let fires = tracker.pending_fires(&settings, &[quote("561580", 1.0, 15.0)]);
+        assert!(fires.is_empty());
+        assert_eq!(tracker.last_matched.get("a"), Some(&true));
+        assert!(tracker.last_fired.is_empty());
     }
 }
