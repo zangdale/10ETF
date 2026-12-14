@@ -1,4 +1,4 @@
-//! 本地 ETF 列表与 K 线加载（对齐 Go tray）。
+//! 本地 ETF 列表、持仓与 K 线加载（对齐 Go tray）。
 
 use std::fs;
 use std::path::Path;
@@ -205,4 +205,56 @@ pub fn calc_kdj_k(bars: &[KlineBar]) -> Option<f64> {
         let _ = d;
     }
     Some(k)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct HoldFile {
+    #[serde(default)]
+    pub total: f64,
+    #[serde(default)]
+    pub float_profit: f64,
+    #[serde(default)]
+    pub total_value: f64,
+    #[serde(default)]
+    pub items: Vec<HoldItem>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct HoldItem {
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub amount: f64,
+    #[serde(default)]
+    pub cost: f64,
+    #[serde(default)]
+    pub cost_value: Option<f64>,
+    #[serde(default)]
+    pub price: f64,
+    #[serde(default)]
+    pub market_value: f64,
+}
+
+impl HoldItem {
+    pub fn resolved_cost_value(&self) -> f64 {
+        match self.cost_value {
+            Some(v) => v,
+            None => self.amount * self.cost,
+        }
+    }
+
+    pub fn resolved_market_value(&self) -> f64 {
+        if self.market_value > 0.0 {
+            self.market_value
+        } else {
+            self.amount * self.price
+        }
+    }
+}
+
+pub fn load_hold(cfg: &AppConfig) -> Result<HoldFile> {
+    let path = cfg.etf_hold_json();
+    let text = fs::read_to_string(&path).with_context(|| format!("读取 {}", path.display()))?;
+    let data: HoldFile = serde_json::from_str(&text)?;
+    Ok(data)
 }

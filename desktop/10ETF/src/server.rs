@@ -648,7 +648,7 @@ mod tests {
         assert!(settings_text.contains("notify-active-start"));
         assert!(settings_text.contains("notify-active-end"));
         assert!(settings_text.contains("通知时间段"));
-        assert!(settings_text.contains("菜单栏今日涨幅"));
+        assert!(settings_text.contains("菜单栏账户汇总"));
         assert!(settings_text.contains("menu-etfs"));
         let cfg_file = dir.join("config.json");
         unsafe { std::env::set_var("TEN_ETF_CONFIG", &cfg_file) };

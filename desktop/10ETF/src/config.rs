@@ -17,7 +17,7 @@ pub struct AppConfig {
     /// 条件通知
     #[serde(default)]
     pub notify: NotifySettings,
-    /// 菜单栏「今日涨幅」显示
+    /// 菜单栏显示（账户汇总、ETF 列表等）
     #[serde(default)]
     pub menu: MenuSettings,
 }
@@ -101,7 +101,16 @@ impl AppConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MenuSettings {
-    /// 不在菜单栏「今日涨幅」中显示的 ETF 代码
+    /// 菜单栏账户汇总：总资产/总市值
+    #[serde(default = "default_true")]
+    pub show_summary_total: bool,
+    /// 菜单栏账户汇总：浮动盈亏/涨幅
+    #[serde(default = "default_true")]
+    pub show_summary_float: bool,
+    /// 菜单栏账户汇总：今日盈亏/涨幅
+    #[serde(default = "default_true")]
+    pub show_summary_today: bool,
+    /// 不在菜单栏 ETF 列表中显示的代码
     #[serde(default)]
     pub hidden: Vec<String>,
 }
@@ -115,6 +124,10 @@ impl MenuSettings {
             .map(|code| code.trim().to_string())
             .filter(|code| !code.is_empty() && seen.insert(code.clone()))
             .collect();
+    }
+
+    pub fn summary_any_visible(&self) -> bool {
+        self.show_summary_total || self.show_summary_float || self.show_summary_today
     }
 
     #[cfg(test)]
@@ -361,6 +374,9 @@ mod tests {
         assert!(cfg.notify.active_end.is_empty());
         assert!(cfg.notify.in_active_window());
         assert!(cfg.menu.hidden.is_empty());
+        assert!(cfg.menu.show_summary_total);
+        assert!(cfg.menu.show_summary_float);
+        assert!(cfg.menu.show_summary_today);
         assert!(cfg.menu.is_visible("561580"));
     }
 

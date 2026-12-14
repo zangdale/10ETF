@@ -108,8 +108,42 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
     </div>
 
     <hr class="sep">
-    <p class="section-title">菜单栏今日涨幅</p>
-    <p class="hint">勾选要在菜单栏「今日涨幅」中显示的 ETF。隐藏后仍会拉取行情，条件通知不受影响。</p>
+    <p class="section-title">菜单栏账户汇总</p>
+    <p class="hint">控制菜单顶部的持仓汇总一行。浮动盈亏与今日盈亏按涨红跌绿显示。</p>
+    <div class="switch-row">
+        <div>
+            <div>总资产 / 总市值</div>
+            <div class="hint">例如 321890.53/262238.70</div>
+        </div>
+        <label class="switch" title="显示总资产/总市值">
+            <input id="menu-summary-total" type="checkbox" checked>
+            <span></span>
+        </label>
+    </div>
+    <div class="switch-row">
+        <div>
+            <div>浮动盈亏 / 涨幅</div>
+            <div class="hint">例如 5465.54/2.13%</div>
+        </div>
+        <label class="switch" title="显示浮动盈亏/涨幅">
+            <input id="menu-summary-float" type="checkbox" checked>
+            <span></span>
+        </label>
+    </div>
+    <div class="switch-row">
+        <div>
+            <div>今日盈亏 / 涨幅</div>
+            <div class="hint">例如 2018.40/0.78%</div>
+        </div>
+        <label class="switch" title="显示今日盈亏/涨幅">
+            <input id="menu-summary-today" type="checkbox" checked>
+            <span></span>
+        </label>
+    </div>
+
+    <hr class="sep">
+    <p class="section-title">菜单栏 ETF 列表</p>
+    <p class="hint">勾选要在菜单栏显示的 ETF。隐藏后仍会拉取行情，条件通知不受影响。</p>
     <div class="rules-head">
         <label>显示列表</label>
         <div class="menu-actions">
@@ -161,6 +195,9 @@ const rulesEl = document.getElementById("rules");
 const notifyEnabled = document.getElementById("notify-enabled");
 const notifyActiveStart = document.getElementById("notify-active-start");
 const notifyActiveEnd = document.getElementById("notify-active-end");
+const menuSummaryTotal = document.getElementById("menu-summary-total");
+const menuSummaryFloat = document.getElementById("menu-summary-float");
+const menuSummaryToday = document.getElementById("menu-summary-today");
 
 function normalizeTimeInput(value, fallback) {
     const raw = String(value || "").trim();
@@ -345,6 +382,9 @@ async function load() {
         cooldown_secs: Number.isFinite(Number(r.cooldown_secs)) ? Number(r.cooldown_secs) : 300
     })) : [];
     const menu = cfg.menu || {};
+    menuSummaryTotal.checked = menu.show_summary_total !== false;
+    menuSummaryFloat.checked = menu.show_summary_float !== false;
+    menuSummaryToday.checked = menu.show_summary_today !== false;
     menuHidden = new Set(
         (Array.isArray(menu.hidden) ? menu.hidden : [])
             .map((code) => String(code || "").trim())
@@ -421,6 +461,9 @@ document.getElementById("save").addEventListener("click", async () => {
         etf_hold_dir: hold.value.trim(),
         kline_dir: kline.value.trim(),
         menu: {
+            show_summary_total: menuSummaryTotal.checked,
+            show_summary_float: menuSummaryFloat.checked,
+            show_summary_today: menuSummaryToday.checked,
             hidden: Array.from(menuHidden)
         },
         notify: {
@@ -448,6 +491,9 @@ document.getElementById("save").addEventListener("click", async () => {
     notifyActiveEnd.value = normalizeTimeInput(notify.active_end, "15:00");
     rules = Array.isArray(notify.rules) ? notify.rules : rules;
     const menu = data.menu || {};
+    menuSummaryTotal.checked = menu.show_summary_total !== false;
+    menuSummaryFloat.checked = menu.show_summary_float !== false;
+    menuSummaryToday.checked = menu.show_summary_today !== false;
     menuHidden = new Set(
         (Array.isArray(menu.hidden) ? menu.hidden : [])
             .map((code) => String(code || "").trim())
@@ -455,7 +501,7 @@ document.getElementById("save").addEventListener("click", async () => {
     );
     renderMenuEtfs();
     renderRules();
-    msg.textContent = "已保存。菜单显示与通知规则会在下次刷新时生效。";
+    msg.textContent = "已保存。账户汇总与 ETF 列表会在约 15 秒内刷新；也可在菜单点「刷新」。";
 });
 
 window.etfRefresh = function () {

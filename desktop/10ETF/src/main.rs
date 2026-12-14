@@ -16,7 +16,8 @@ use std::sync::Arc;
 use gpui::{Action, App, Global, MenuItem, NoAction, QuitMode, actions};
 use gpui_tray::Tray;
 
-use crate::quotes::{AppState, QuoteRow, start_polling};
+use crate::data::load_hold;
+use crate::quotes::{AppState, QuoteRow, day_pnl_for_amount, start_polling};
 use crate::server::UdsServer;
 use crate::ui::{PageKind, open_app_window};
 
@@ -147,7 +148,7 @@ fn setup(cx: &mut App) -> anyhow::Result<()> {
 
     let tray = Tray::builder()
         .icon(icon::tray_icon()?)
-        .tooltip("10ETF 今日涨幅")
+        .tooltip("10ETF")
         .menu(build_menu)
         .build(cx)?;
     cx.set_global(TrayHandle(tray));
@@ -190,7 +191,7 @@ fn setup(cx: &mut App) -> anyhow::Result<()> {
     })
     .detach();
 
-    println!("10ETF 已在菜单栏，点击图标查看今日涨幅");
+    println!("10ETF 已在菜单栏，点击图标查看持仓汇总");
     Ok(())
 }
 
@@ -199,12 +200,23 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
     let quotes = state.quotes();
     let indices = state.indices();
     let status = state.status_line();
-    let hidden = state.config.lock().menu_hidden_set();
+    let summary = state.holdings_summary_line();
+    let cfg = state.config.lock().clone();
+    let hidden = cfg.menu_hidden_set();
+    let hold_amounts = load_hold(&cfg)
+        .ok()
+        .map(|hold| {
+            hold.items
+                .into_iter()
+                .map(|it| (it.code, it.amount))
+                .collect::<std::collections::HashMap<_, _>>()
+        })
+        .unwrap_or_default();
 
     let mut items = Vec::new();
     items.push(MenuItem::action("打开主页面", OpenApp));
     items.push(MenuItem::separator());
-    items.push(MenuItem::action("今日涨幅", NoAction).disabled(true));
+    items.push(MenuItem::action(summary, NoAction).disabled(true));
 
     let visible: Vec<_> = quotes
         .iter()
@@ -222,8 +234,9 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
         items.push(MenuItem::action("已全部隐藏（可在设置中开启）", NoAction).disabled(true));
     } else {
         for (i, q) in visible.into_iter().enumerate() {
+            let amount = hold_amounts.get(&q.code).copied();
             items.push(MenuItem::action(
-                row_title(i + 1, q),
+                row_title(i + 1, q, amount),
                 OpenQuote { idx: i },
             ));
         }
@@ -260,21 +273,39 @@ fn build_menu(cx: &mut App) -> Vec<MenuItem> {
     items
 }
 
-fn row_title(rank: usize, q: &QuoteRow) -> String {
-    // 两处 \t 由 menu_color.m 的制表位分别居中 / 右对齐。
+fn row_title(rank: usize, q: &QuoteRow, hold_amount: Option<f64>) -> String {
+    // 三处 \t：溢价/K 居中，涨幅与今日金额靠右（见 menu_color.m）。
     // 链接夹在两个零宽字符之间，只用于点击跳转，不显示。
+    let day_pnl = hold_amount.and_then(|amount| day_pnl_for_amount(amount, q));
     format!(
-        "{ROW_MARK}{}{ROW_MARK}{rank:>2}  {}\t{} {}\t{}",
+        "{ROW_MARK}{}{ROW_MARK}{rank:>2}  {}\t{} {}\t{}\t{}",
         quotes::xueqiu_url(&q.code),
         q.name,
         format_pct_field(q.premium),
         format_k(q.kdj_k),
-        format_pct_field(q.pct)
+        format_pct_field(q.pct),
+        format_day_pnl_field(day_pnl)
     )
 }
 
 fn format_pct_or_dash(v: Option<f64>) -> String {
     format_pct_field(v)
+}
+
+fn format_day_pnl_field(v: Option<f64>) -> String {
+    match v {
+        Some(v) if v.is_finite() => {
+            let r = (v * 100.0).round() / 100.0;
+            if r == 0.0 {
+                "0.00".into()
+            } else if r > 0.0 {
+                format!("+{r:.2}")
+            } else {
+                format!("{r:.2}")
+            }
+        }
+        _ => "—".into(),
+    }
 }
 
 fn format_pct_field(v: Option<f64>) -> String {

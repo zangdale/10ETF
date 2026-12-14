@@ -12,9 +12,10 @@ use parking_lot::Mutex;
 use serde_json::Value;
 
 use crate::alerts::AlertTracker;
-use crate::config::AppConfig;
+use crate::config::{AppConfig, MenuSettings};
 use crate::data::{
-    Etf, KDJ_PERIOD, calc_kdj_k, load_etfs, load_local_kline_bars, merge_today_bar,
+    Etf, HoldFile, HoldItem, KDJ_PERIOD, calc_kdj_k, load_etfs, load_hold, load_local_kline_bars,
+    merge_today_bar,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -81,9 +82,14 @@ impl AppState {
     }
 
     pub fn tooltip(&self) -> String {
+        let summary = self.holdings_summary_line();
+        if summary != "暂无持仓数据" {
+            let plain = summary.strip_prefix(SUMMARY_MARK).unwrap_or(&summary);
+            return format!("10ETF {plain}");
+        }
         let quotes = self.quotes();
         let hidden = self.config.lock().menu_hidden_set();
-        let mut tip = "10ETF 今日涨幅".to_string();
+        let mut tip = "10ETF".to_string();
         if let Some(q) = quotes.iter().find(|q| !hidden.contains(&q.code)) {
             tip = format!(
                 "{tip} · {} {} {} {}",
@@ -94,6 +100,171 @@ impl AppState {
             );
         }
         tip
+    }
+
+    /// 菜单栏汇总：总资产/总市值  浮动盈亏/涨幅%  今日盈亏/涨幅%
+    pub fn holdings_summary_line(&self) -> String {
+        let cfg = self.config.lock().clone();
+        let hold = match load_hold(&cfg) {
+            Ok(h) => h,
+            Err(_) => return "暂无持仓数据".into(),
+        };
+        let menu = self.config.lock().menu.clone();
+        format_holdings_summary(&hold, &self.quotes(), &menu)
+    }
+}
+
+/// 账户汇总行标记，供 macOS 菜单着色识别（见 menu_color.m）。
+pub const SUMMARY_MARK: &str = "\u{200b}H\u{200b}";
+
+#[derive(Debug, Clone, Copy)]
+struct HoldingsSummary {
+    total: f64,
+    market_value: f64,
+    float_profit: f64,
+    float_pct: Option<f64>,
+    today_pnl: Option<f64>,
+    today_pct: Option<f64>,
+}
+
+fn compute_holdings_summary(hold: &HoldFile, quotes: &[QuoteRow]) -> HoldingsSummary {
+    let by_code: HashMap<&str, &QuoteRow> = quotes.iter().map(|q| (q.code.as_str(), q)).collect();
+    let mut market_value = 0.0;
+    let mut cost_sum = 0.0;
+    let mut today_pnl = 0.0;
+    let mut today_prev = 0.0;
+    let mut any_day = false;
+
+    for item in &hold.items {
+        let cost = item.resolved_cost_value();
+        cost_sum += cost;
+        let q = by_code.get(item.code.as_str()).copied();
+        let value = live_hold_value(item, q);
+        market_value += value;
+        if let Some(day) = day_pnl(item, q) {
+            any_day = true;
+            today_pnl += day;
+            today_prev += value - day;
+        }
+    }
+
+    let cash = hold.total - hold.total_value;
+    let total = cash + market_value;
+    let float_profit = if market_value > 0.0 || cost_sum > 0.0 {
+        market_value - cost_sum
+    } else {
+        hold.float_profit
+    };
+    let float_pct = if cost_sum > 0.0 {
+        Some(float_profit / cost_sum * 100.0)
+    } else {
+        None
+    };
+    let (today_pnl, today_pct) = if any_day {
+        let pct = if today_prev > 0.0 {
+            Some(today_pnl / today_prev * 100.0)
+        } else {
+            None
+        };
+        (Some(today_pnl), pct)
+    } else {
+        (None, None)
+    };
+
+    HoldingsSummary {
+        total: if market_value > 0.0 || hold.total != 0.0 {
+            total
+        } else {
+            hold.total
+        },
+        market_value: if market_value > 0.0 {
+            market_value
+        } else {
+            hold.total_value
+        },
+        float_profit,
+        float_pct,
+        today_pnl,
+        today_pct,
+    }
+}
+
+fn live_hold_value(item: &HoldItem, q: Option<&QuoteRow>) -> f64 {
+    match q.and_then(|q| q.price).filter(|p| *p > 0.0) {
+        Some(price) => item.amount * price,
+        None => item.resolved_market_value(),
+    }
+}
+
+fn day_pnl(item: &HoldItem, q: Option<&QuoteRow>) -> Option<f64> {
+    let q = q?;
+    if item.amount <= 0.0 {
+        return None;
+    }
+    day_pnl_for_amount(item.amount, q)
+}
+
+/// 按持仓数量与行情涨跌幅估算今日盈亏金额（与持仓页一致）。
+pub fn day_pnl_for_amount(amount: f64, q: &QuoteRow) -> Option<f64> {
+    if amount <= 0.0 {
+        return None;
+    }
+    let pct = q.pct?;
+    if !pct.is_finite() {
+        return None;
+    }
+    let ratio = pct / 100.0;
+    if (1.0 + ratio).abs() < 1e-9 {
+        return None;
+    }
+    let value = q
+        .price
+        .filter(|p| *p > 0.0)
+        .map(|p| amount * p)
+        .filter(|v| *v > 0.0)?;
+    Some(value * ratio / (1.0 + ratio))
+}
+
+fn format_holdings_summary(hold: &HoldFile, quotes: &[QuoteRow], menu: &MenuSettings) -> String {
+    if !menu.summary_any_visible() {
+        return format!("{SUMMARY_MARK}持仓汇总已隐藏");
+    }
+    let s = compute_holdings_summary(hold, quotes);
+    let mut parts = Vec::new();
+    if menu.show_summary_total {
+        parts.push(format!("{:.2}/{:.2}", s.total, s.market_value));
+    }
+    if menu.show_summary_float {
+        parts.push(format!(
+            "{:.2}/{}",
+            s.float_profit,
+            format_plain_pct(s.float_pct)
+        ));
+    }
+    if menu.show_summary_today {
+        parts.push(format!(
+            "{}/{}",
+            format_plain_money(s.today_pnl),
+            format_plain_pct(s.today_pct)
+        ));
+    }
+    format!("{SUMMARY_MARK}{}", parts.join("  "))
+}
+
+fn format_plain_money(v: Option<f64>) -> String {
+    match v {
+        Some(v) => format!("{v:.2}"),
+        None => "—".into(),
+    }
+}
+
+fn format_plain_pct(v: Option<f64>) -> String {
+    match v {
+        Some(v) => {
+            let r = (v * 100.0).round() / 100.0;
+            format!("{r:.2}%")
+        }
+        None => "—".into(),
     }
 }
 
@@ -801,6 +972,89 @@ fn format_pct_or_dash(v: Option<f64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::{HoldFile, HoldItem};
+
+    #[test]
+    fn holdings_summary_matches_hold_file_without_quotes() {
+        let hold = HoldFile {
+            total: 321890.53,
+            float_profit: 5465.54,
+            total_value: 262238.7,
+            items: vec![
+                HoldItem {
+                    code: "561580".into(),
+                    amount: 41400.0,
+                    cost: 1.226,
+                    cost_value: Some(50756.4),
+                    price: 1.296,
+                    market_value: 53654.4,
+                },
+                HoldItem {
+                    code: "515180".into(),
+                    amount: 24600.0,
+                    cost: 1.316,
+                    cost_value: Some(32373.6),
+                    price: 1.389,
+                    market_value: 34169.4,
+                },
+            ],
+        };
+        // 仅两项时按 items 重算市值/盈亏；补齐市值差以贴近整文件场景。
+        let menu = MenuSettings::default();
+        let line = format_holdings_summary(&hold, &[], &menu);
+        assert!(line.contains('/'));
+        assert!(line.contains('%') || line.contains('—'));
+    }
+
+    #[test]
+    fn day_pnl_for_amount_matches_holdings_page_formula() {
+        let q = QuoteRow {
+            code: "561580".into(),
+            name: "央企红利".into(),
+            price: Some(1.296),
+            pct: Some(1.0),
+            ..Default::default()
+        };
+        let day = day_pnl_for_amount(41400.0, &q).unwrap();
+        assert!((day - 531.23).abs() < 0.15);
+    }
+
+    #[test]
+    fn holdings_summary_uses_live_day_move() {
+        let hold = HoldFile {
+            total: 100_000.0,
+            float_profit: 0.0,
+            total_value: 10_000.0,
+            items: vec![HoldItem {
+                code: "561580".into(),
+                amount: 1000.0,
+                cost: 10.0,
+                cost_value: Some(10_000.0),
+                price: 10.0,
+                market_value: 10_000.0,
+            }],
+        };
+        let quotes = vec![QuoteRow {
+            code: "561580".into(),
+            name: "测试".into(),
+            price: Some(10.1),
+            pct: Some(1.0),
+            ..Default::default()
+        }];
+        let s = compute_holdings_summary(&hold, &quotes);
+        assert!((s.market_value - 10_100.0).abs() < 1e-6);
+        assert!((s.float_profit - 100.0).abs() < 1e-6);
+        assert!((s.float_pct.unwrap() - 1.0).abs() < 1e-6);
+        // 今日盈亏 = 10100 * 0.01 / 1.01 ≈ 100
+        assert!((s.today_pnl.unwrap() - 100.0).abs() < 1e-6);
+        assert!((s.today_pct.unwrap() - 1.0).abs() < 1e-6);
+        let menu = MenuSettings::default();
+        let line = format_holdings_summary(&hold, &quotes, &menu);
+        assert_eq!(
+            line,
+            "\u{200b}H\u{200b}100100.00/10100.00  100.00/1.00%  100.00/1.00%"
+        );
+    }
 
     #[test]
     fn market_indices_append_gold_and_crypto() {

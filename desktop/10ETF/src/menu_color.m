@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <string.h>
+#include <math.h>
 
 // 对齐 Go tray：U+200B 标记行按涨红跌绿着色，并用制表位对齐各列。
 // gpui-tray 用 initWithTitle: 建项，打开菜单时再强制 setAttributedTitle，避免样式丢失。
@@ -40,6 +41,106 @@ static void etfColorKInPremium(NSMutableAttributedString *attr, NSString *premiu
 	[attr addAttribute:NSFontAttributeName value:digits range:kRange];
 }
 
+static BOOL etfIsHoldingsSummary(NSString *shown) {
+	if (shown == nil || shown.length == 0) {
+		return NO;
+	}
+	if ([shown rangeOfString:@"\t"].location != NSNotFound) {
+		return NO;
+	}
+	if ([shown rangeOfString:@"  "].location == NSNotFound) {
+		return [shown containsString:@"/"];
+	}
+	return [shown containsString:@"/"];
+}
+
+static double etfParseLeadingNumber(NSString *s) {
+	if (s == nil || s.length == 0 || [s isEqualToString:@"—"]) {
+		return NAN;
+	}
+	const char *utf8 = s.UTF8String;
+	if (utf8 == NULL) {
+		return NAN;
+	}
+	double value = 0;
+	if (sscanf(utf8, "%lf", &value) == 1) {
+		return value;
+	}
+	return NAN;
+}
+
+static NSColor *etfUpDownColor(double value) {
+	if (value > 0) {
+		return [NSColor systemRedColor];
+	}
+	if (value < 0) {
+		return [NSColor systemGreenColor];
+	}
+	return nil;
+}
+
+static NSUInteger etfTabCount(NSString *s) {
+	NSUInteger n = 0;
+	for (NSUInteger i = 0; i < s.length; i++) {
+		if ([s characterAtIndex:i] == '\t') {
+			n++;
+		}
+	}
+	return n;
+}
+
+static void etfApplyUpDownColor(NSMutableAttributedString *attr, NSRange range, NSString *text, NSFont *digits) {
+	if (range.length == 0 || text.length == 0) {
+		return;
+	}
+	double value = etfParseLeadingNumber(text);
+	NSColor *color = etfUpDownColor(value);
+	[attr addAttribute:NSFontAttributeName value:digits range:range];
+	if (color != nil) {
+		[attr addAttribute:NSForegroundColorAttributeName value:color range:range];
+	}
+}
+
+static void etfColorHoldingsSummary(NSMutableAttributedString *attr, NSString *shown, NSFont *digits) {
+	NSArray<NSString *> *parts = [shown componentsSeparatedByString:@"  "];
+	NSUInteger searchFrom = 0;
+	for (NSString *part in parts) {
+		if (part.length == 0) {
+			continue;
+		}
+		NSRange partRange = [shown rangeOfString:part options:0 range:NSMakeRange(searchFrom, shown.length - searchFrom)];
+		if (partRange.location == NSNotFound) {
+			continue;
+		}
+		searchFrom = partRange.location + partRange.length;
+		if (searchFrom + 2 <= shown.length) {
+			searchFrom += 2;
+		}
+		[attr addAttribute:NSFontAttributeName value:digits range:partRange];
+		if (![part containsString:@"%"]) {
+			continue;
+		}
+		NSRange slash = [part rangeOfString:@"/"];
+		if (slash.location == NSNotFound || slash.location + 1 >= part.length) {
+			continue;
+		}
+		NSRange moneyRange = NSMakeRange(partRange.location, slash.location);
+		NSRange pctRange = NSMakeRange(partRange.location + slash.location + 1, part.length - slash.location - 1);
+		NSString *moneyText = [part substringToIndex:slash.location];
+		NSString *pctText = [part substringFromIndex:slash.location + 1];
+		double sign = etfParseLeadingNumber(moneyText);
+		if (!isfinite(sign)) {
+			sign = etfParseLeadingNumber(pctText);
+		}
+		NSColor *color = etfUpDownColor(sign);
+		if (color == nil) {
+			continue;
+		}
+		[attr addAttribute:NSForegroundColorAttributeName value:color range:moneyRange];
+		[attr addAttribute:NSForegroundColorAttributeName value:color range:pctRange];
+	}
+}
+
 static NSAttributedString *etfColoredTitle(NSString *shown) {
 	NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:shown];
 	NSUInteger len = shown.length;
@@ -53,6 +154,15 @@ static NSAttributedString *etfColoredTitle(NSString *shown) {
 	[attr addAttribute:NSFontAttributeName value:font range:NSMakeRange(0, len)];
 	[attr addAttribute:NSForegroundColorAttributeName value:[NSColor labelColor] range:NSMakeRange(0, len)];
 
+	NSFont *digits = [NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
+	if (digits == nil) {
+		digits = font;
+	}
+	if (etfIsHoldingsSummary(shown)) {
+		etfColorHoldingsSummary(attr, shown, digits);
+		return attr;
+	}
+
 	NSRange tab = [shown rangeOfString:@"\t" options:NSBackwardsSearch];
 	if (tab.location == NSNotFound || tab.location + 1 >= len) {
 		return attr;
@@ -60,10 +170,6 @@ static NSAttributedString *etfColoredTitle(NSString *shown) {
 	NSRange firstTab = [shown rangeOfString:@"\t"];
 	NSRange pctRange = NSMakeRange(tab.location + 1, len - (tab.location + 1));
 	NSString *pct = [shown substringWithRange:pctRange];
-	NSFont *digits = [NSFont monospacedDigitSystemFontOfSize:font.pointSize weight:NSFontWeightRegular];
-	if (digits == nil) {
-		digits = font;
-	}
 	NSDictionary *textAttrs = @{NSFontAttributeName: font};
 	NSDictionary *pctAttrs = @{NSFontAttributeName: digits};
 	BOOL quoteRow = firstTab.location != tab.location;
@@ -71,38 +177,85 @@ static NSAttributedString *etfColoredTitle(NSString *shown) {
 	[style setAlignment:NSTextAlignmentLeft];
 	[style setLineBreakMode:NSLineBreakByClipping];
 	if (quoteRow) {
-		// 与 Go tray 一致：名称左、溢价/K 居中、涨跌幅右贴菜单缘；样本不要留多余宽度。
+		NSUInteger tabCount = etfTabCount(shown);
+		BOOL hasDayAmount = tabCount >= 3;
+		// 名称左、溢价/K 居中、涨幅与今日金额靠右。
 		NSString *sampleName = @"10  中证红利";
 		NSString *samplePrem = @"+100.00% K100.0";
 		NSString *samplePct = @"+12.34%";
+		NSString *sampleAmt = @"+1234.56";
 		CGFloat nameWidth = ceil([sampleName sizeWithAttributes:textAttrs].width);
 		NSString *left = [shown substringToIndex:firstTab.location];
 		CGFloat actualName = ceil([left sizeWithAttributes:textAttrs].width);
 		if (actualName > nameWidth) {
 			nameWidth = actualName;
 		}
+		NSRange secondTab = [shown rangeOfString:@"\t"
+										 options:0
+										   range:NSMakeRange(firstTab.location + 1, len - firstTab.location - 1)];
+		NSUInteger premEnd = hasDayAmount && secondTab.location != NSNotFound ? secondTab.location : tab.location;
+		NSString *premium = [shown substringWithRange:NSMakeRange(firstTab.location + 1, premEnd - firstTab.location - 1)];
 		CGFloat premWidth = ceil([samplePrem sizeWithAttributes:pctAttrs].width);
-		NSString *premium = [shown substringWithRange:NSMakeRange(firstTab.location + 1, tab.location - firstTab.location - 1)];
 		CGFloat actualPrem = ceil([premium sizeWithAttributes:pctAttrs].width);
 		if (actualPrem > premWidth) {
 			premWidth = actualPrem;
 		}
+		NSString *pctCol = pct;
+		NSString *amtCol = @"";
+		NSRange pctRange = NSMakeRange(tab.location + 1, len - (tab.location + 1));
+		NSRange amtRange = NSMakeRange(0, 0);
+		if (hasDayAmount && secondTab.location != NSNotFound) {
+			NSRange lastTab = tab;
+			NSRange prevTab = secondTab;
+			pctCol = [shown substringWithRange:NSMakeRange(prevTab.location + 1, lastTab.location - prevTab.location - 1)];
+			amtCol = [shown substringFromIndex:lastTab.location + 1];
+			pctRange = NSMakeRange(prevTab.location + 1, lastTab.location - prevTab.location - 1);
+			amtRange = NSMakeRange(lastTab.location + 1, len - (lastTab.location + 1));
+		}
 		CGFloat pctWidth = ceil([samplePct sizeWithAttributes:pctAttrs].width);
-		CGFloat actualPct = ceil([pct sizeWithAttributes:pctAttrs].width);
+		CGFloat actualPct = ceil([pctCol sizeWithAttributes:pctAttrs].width);
 		if (actualPct > pctWidth) {
 			pctWidth = actualPct;
 		}
+		CGFloat amtWidth = 0;
+		if (hasDayAmount) {
+			amtWidth = ceil([sampleAmt sizeWithAttributes:pctAttrs].width);
+			CGFloat actualAmt = ceil([amtCol sizeWithAttributes:pctAttrs].width);
+			if (actualAmt > amtWidth) {
+				amtWidth = actualAmt;
+			}
+		}
 		CGFloat gap = 12;
-		CGFloat right = nameWidth + gap + premWidth + gap + pctWidth;
-		CGFloat center = (nameWidth + (right - pctWidth)) / 2.0;
+		CGFloat right = nameWidth + gap + premWidth + gap + pctWidth + (hasDayAmount ? gap + amtWidth : 0);
+		CGFloat center = (nameWidth + (right - pctWidth - (hasDayAmount ? gap + amtWidth : 0))) / 2.0;
 		NSTextTab *mid = [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentCenter location:center options:@{}];
-		NSTextTab *end = [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:right options:@{}];
-		[style setTabStops:@[mid, end]];
+		if (hasDayAmount) {
+			CGFloat pctStop = right - amtWidth - gap;
+			NSTextTab *pctTab = [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:pctStop options:@{}];
+			NSTextTab *amtTab = [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:right options:@{}];
+			[style setTabStops:@[mid, pctTab, amtTab]];
+		} else {
+			NSTextTab *end = [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:right options:@{}];
+			[style setTabStops:@[mid, end]];
+		}
 		if (premium.length > 0) {
 			NSUInteger premStart = firstTab.location + 1;
 			[attr addAttribute:NSFontAttributeName value:digits range:NSMakeRange(premStart, premium.length)];
 			etfColorKInPremium(attr, premium, premStart, digits);
 		}
+		[attr addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, len)];
+		if (hasDayAmount) {
+			etfApplyUpDownColor(attr, pctRange, pctCol, digits);
+			etfApplyUpDownColor(attr, amtRange, amtCol, digits);
+		} else if ([pctCol containsString:@"%"]) {
+			double value = etfParseLeadingNumber(pctCol);
+			NSColor *color = etfUpDownColor(value);
+			if (color != nil) {
+				[attr addAttribute:NSForegroundColorAttributeName value:color range:pctRange];
+			}
+			[attr addAttribute:NSFontAttributeName value:digits range:pctRange];
+		}
+		return attr;
 	} else {
 		NSString *samplePrefix = @"恒生科技";
 		NSString *samplePct = @"+12.34%";
@@ -123,21 +276,7 @@ static NSAttributedString *etfColoredTitle(NSString *shown) {
 	}
 	[attr addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, len)];
 	if ([pct containsString:@"%"]) {
-		double value = 0;
-		const char *utf8 = pct.UTF8String;
-		if (utf8 != NULL) {
-			sscanf(utf8, "%lf", &value);
-		}
-		NSColor *color = nil;
-		if (value > 0) {
-			color = [NSColor systemRedColor];
-		} else if (value < 0) {
-			color = [NSColor systemGreenColor];
-		}
-		if (color != nil) {
-			[attr addAttribute:NSForegroundColorAttributeName value:color range:pctRange];
-		}
-		[attr addAttribute:NSFontAttributeName value:digits range:pctRange];
+		etfApplyUpDownColor(attr, pctRange, pct, digits);
 	}
 	return attr;
 }
@@ -155,6 +294,9 @@ static const void *etfURLKey = &etfURLKey;
 static NSString *etfShownTitle(NSString *title) {
 	if (title == nil) {
 		return nil;
+	}
+	if ([title hasPrefix:@"\u200bH\u200b"]) {
+		return [title substringFromIndex:3];
 	}
 	if (![title hasPrefix:@"\u200b"]) {
 		return title;
@@ -187,9 +329,15 @@ static NSString *etfURLFromTitle(NSString *title) {
 }
 
 static BOOL etfLooksLikeDataRow(NSString *title) {
+	if ([title hasPrefix:@"\u200bH\u200b"]) {
+		return YES;
+	}
 	NSString *shown = etfShownTitle(title);
 	if (shown == nil || shown.length == 0) {
 		return NO;
+	}
+	if (etfIsHoldingsSummary(shown)) {
+		return YES;
 	}
 	if ([shown rangeOfString:@"\t"].location == NSNotFound) {
 		return NO;
