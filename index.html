@@ -29,7 +29,6 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"></noscript>
     <link rel="stylesheet" href="nav.css">
     <script src="data-cache.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <style>
         :root {
             --bg-primary: #0a0e17;
@@ -50,10 +49,6 @@
             --overlay-nav-bg: rgba(10, 14, 23, 0.85);
             --overlay-grid: rgba(59, 138, 138, 0.03);
             --dialog-backdrop: rgba(10, 14, 23, 0.72);
-            --chart-title: #e8edf5;
-            --chart-muted: #8896ab;
-            --chart-grid: rgba(30, 45, 69, 0.9);
-            --chart-slice-border: #1a2234;
             --theme-btn-bg: #2a3448;
             --theme-btn-fg: #e8edf5;
             --radius-2xl: 12px;
@@ -80,10 +75,6 @@
             --overlay-nav-bg: rgba(245, 247, 250, 0.9);
             --overlay-grid: rgba(59, 138, 138, 0.07);
             --dialog-backdrop: rgba(26, 35, 50, 0.38);
-            --chart-title: #1a2332;
-            --chart-muted: #5a6678;
-            --chart-grid: rgba(200, 208, 220, 0.95);
-            --chart-slice-border: #ffffff;
             --theme-btn-bg: #e8ecf2;
             --theme-btn-fg: #1a2332;
         }
@@ -212,38 +203,84 @@
         }
         .stat-card.stat-card--accent .value { color: var(--gold); }
         .stat-card .label { font-size: 0.78rem; color: var(--text-secondary); }
-        .charts-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 18px;
-            margin-top: 8px;
-        }
-        .chart-container {
+        .weights { margin-top: 8px; }
+        .share {
+            display: flex;
+            height: 36px;
+            border-radius: 8px;
+            overflow: hidden;
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: var(--radius-2xl);
-            padding: 20px 18px;
-            position: relative;
         }
-        .chart-reset {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            z-index: 2;
-            padding: 4px 10px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: var(--bg-secondary);
-            color: var(--text-secondary);
+        .share .seg {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            color: #fff;
             font: inherit;
-            font-size: 0.72rem;
+            font-size: 11px;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+            white-space: nowrap;
             cursor: pointer;
         }
-        .chart-reset:hover { color: var(--gold); border-color: rgba(201, 168, 76, 0.45); }
-        .chart-reset:disabled {
-            opacity: 0.4;
-            cursor: default;
-            color: var(--text-dim);
+        .share .seg:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: -2px;
+        }
+        .weight-pop {
+            position: fixed;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 96px;
+            padding: 8px 10px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            font-size: 13px;
+            color: var(--text-primary);
+        }
+        .weight-pop[hidden] { display: none; }
+        .weight-pop .swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .weight-pop .name { font-weight: 600; }
+        .weight-pop .pct {
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+            margin-top: 8px;
+        }
+        .legend .item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-primary);
+        }
+        .legend .swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .legend .pct {
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
         }
         .table-wrap {
             background: var(--bg-card);
@@ -474,7 +511,6 @@
         .pct-up { color: var(--market-up); font-weight: 600; }
         .pct-down-num { color: var(--market-down); font-weight: 600; }
         @media (max-width: 1100px) {
-            .charts-grid { grid-template-columns: 1fr; }
             .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
             .col-id,
             .col-code { display: none; }
@@ -616,17 +652,10 @@
             <div class="panel-head">
                 <span class="accent-line" aria-hidden="true"></span>
                 <h2 id="sec-charts" class="panel-title">权重分布</h2>
-                <span class="panel-sub">仓位% = 现价×持仓 ÷ Σ(现价×持仓) × 100 · 市值图点击左侧名称可隐藏，刷新可恢复</span>
+                <span class="panel-sub">仓位% = 现价×持仓 ÷ Σ(现价×持仓) × 100 · 点击色块查看名称</span>
             </div>
-            <div class="charts-grid">
-                <div class="chart-container">
-                    <canvas id="weightPieChart"></canvas>
-                </div>
-                <div class="chart-container">
-                    <button type="button" class="chart-reset" id="barChartReset" disabled>刷新</button>
-                    <canvas id="weightBarChart"></canvas>
-                </div>
-            </div>
+            <div id="weights" class="weights"></div>
+            <div id="weight-pop" class="weight-pop" hidden></div>
         </section>
 
         <section class="panel" aria-labelledby="sec-table">
@@ -727,11 +756,6 @@
         function displayLabel(r) {
             const n = String(r.name || '').trim() || r.code;
             return `${n}[${r.code}]`;
-        }
-
-        function codeFromLabel(label) {
-            const m = String(label).match(/\[([^\]]+)\]\s*$/);
-            return m ? m[1] : '';
         }
 
         function investingUrl(code) {
@@ -858,17 +882,6 @@
         const GATE_TTL_MS = 24 * 60 * 60 * 1000;
         let numGroup = localStorage.getItem(NUM_GROUP_KEY) === 'qian' ? 'qian' : 'wan';
 
-        function cssVar(name) {
-            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-        }
-
-        function applyChartDefaults() {
-            if (typeof Chart === 'undefined') return;
-            Chart.defaults.color = cssVar('--chart-muted');
-            Chart.defaults.borderColor = cssVar('--border');
-            Chart.defaults.font.family = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
-        }
-
         function applyTheme(theme, { persist = true } = {}) {
             const t = theme === 'light' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', t);
@@ -887,8 +900,6 @@
             btn.addEventListener('click', () => {
                 const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
                 applyTheme(next);
-                applyChartDefaults();
-                if (origin.length) drawCharts(origin, { resetHidden: false });
             });
         }
 
@@ -1052,10 +1063,11 @@
         let currentSortKey = 'id';
         let currentSortDir = 'asc';
         let renderData = [];
-        let weightChart = null;
-        let barChart = null;
-        let chartAllRows = [];
-        const hiddenBarCodes = new Set();
+        let weightPopCode = '';
+        const WEIGHT_PALETTE = [
+            '#3b8a8a', '#c9a84c', '#8ab4c8', '#e3c163', '#9478c8',
+            '#4caf50', '#e57373', '#ff9800', '#42a5f5', '#ba68c8'
+        ];
 
         function renderTable() {
             const body = document.getElementById('holdTableBody');
@@ -1136,219 +1148,96 @@
             if (cls) pnlPctEl.classList.add(cls);
         }
 
-        function shareTooltipFor(sorted) {
-            return {
-                tooltip: {
-                    callbacks: {
-                        label(ctx) {
-                            const r = sorted[ctx.dataIndex];
-                            if (!r) return '';
-                            // 图例隐藏后，按当前可见项市值重算占比
-                            const chart = ctx.chart;
-                            let visMv = 0;
-                            for (let i = 0; i < sorted.length; i++) {
-                                if (chart.getDataVisibility(i)) {
-                                    visMv += sorted[i].market_value;
-                                }
-                            }
-                            const weight = visMv > 0 ? (r.market_value / visMv) * 100 : 0;
-                            return [
-                                `持仓占比 ${weight.toFixed(2)}%`,
-                                `持仓金额¥ ${money(r.market_value)}`,
-                                `浮动盈亏¥ ${money(r.pnl)}`,
-                                `浮动盈亏 ${pctNum(r.pnl_pct, 2)}%`
-                            ];
-                        }
-                    }
-                }
-            };
+        function hideWeightPop() {
+            weightPopCode = '';
+            const pop = document.getElementById('weight-pop');
+            if (!pop) return;
+            pop.hidden = true;
+            pop.innerHTML = '';
         }
 
-        function visibleBarRows() {
-            const vis = [...chartAllRows]
-                .sort((a, b) => b.market_value - a.market_value)
-                .filter((r) => !hiddenBarCodes.has(r.code));
-            const mv = vis.reduce((s, r) => s + r.market_value, 0);
-            return vis.map((r) => ({
-                ...r,
-                weight: mv > 0 ? (r.market_value / mv) * 100 : 0
-            }));
-        }
-
-        function syncBarReset() {
-            const btn = document.getElementById('barChartReset');
-            if (btn) btn.disabled = hiddenBarCodes.size === 0;
-        }
-
-        function hideBarCode(code) {
-            if (!code || hiddenBarCodes.has(code)) return;
-            hiddenBarCodes.add(code);
-            drawBarChart();
-        }
-
-        function resetBarChart() {
-            hiddenBarCodes.clear();
-            drawBarChart();
-        }
-
-        function barClickIndex(chart, nativeEvt) {
-            if (!chart || !nativeEvt) return -1;
-            let x;
-            let y;
-            const helpers = Chart.helpers;
-            if (helpers && typeof helpers.getRelativePosition === 'function') {
-                const pos = helpers.getRelativePosition(nativeEvt, chart);
-                x = pos.x;
-                y = pos.y;
-            } else {
-                const rect = chart.canvas.getBoundingClientRect();
-                const sx = rect.width ? chart.width / rect.width : 1;
-                const sy = rect.height ? chart.height / rect.height : 1;
-                x = (nativeEvt.clientX - rect.left) * sx;
-                y = (nativeEvt.clientY - rect.top) * sy;
+        function showWeightPop(seg) {
+            const pop = document.getElementById('weight-pop');
+            if (!pop || !seg) return;
+            weightPopCode = seg.dataset.code;
+            pop.innerHTML =
+                '<span class="swatch" style="background:' + seg.dataset.color + '"></span>' +
+                '<span class="name">' + escapeHtml(seg.dataset.name) + '</span>' +
+                '<span class="pct">' + escapeHtml(seg.dataset.pct) + '</span>';
+            pop.hidden = false;
+            const rect = seg.getBoundingClientRect();
+            const popRect = pop.getBoundingClientRect();
+            const left = Math.max(8, Math.min(
+                rect.left + rect.width / 2 - popRect.width / 2,
+                window.innerWidth - popRect.width - 8
+            ));
+            let top = rect.bottom + 6;
+            if (top + popRect.height > window.innerHeight - 8) {
+                top = Math.max(8, rect.top - popRect.height - 6);
             }
-            const yScale = chart.scales.y;
-            if (!yScale) return -1;
-            if (y < yScale.top || y > yScale.bottom) return -1;
-
-            // 点柱条：按命中元素隐藏
-            const hits = chart.getElementsAtEventForMode(
-                nativeEvt,
-                'nearest',
-                { intersect: true },
-                false
-            );
-            if (hits.length) return hits[0].index;
-
-            // 点左侧名称（或该行空白）：按 Y 轴刻度隐藏
-            const idx = yScale.getValueForPixel(y);
-            if (!Number.isFinite(idx)) return -1;
-            const i = Math.round(idx);
-            if (i < 0 || i >= chart.data.labels.length) return -1;
-            return i;
+            pop.style.left = left + 'px';
+            pop.style.top = top + 'px';
         }
 
-        function onBarCanvasClick(nativeEvt) {
-            if (!barChart) return;
-            const i = barClickIndex(barChart, nativeEvt);
-            if (i < 0) return;
-            nativeEvt.preventDefault();
-            const label = barChart.data.labels[i];
-            const code = codeFromLabel(label);
-            if (code) hideBarCode(code);
+        function renderWeights(rows) {
+            const el = document.getElementById('weights');
+            if (!el) return;
+            const weights = [...rows]
+                .sort((a, b) => b.weight - a.weight)
+                .filter((row) => row.weight > 0);
+            const segs = weights.map((row, i) => {
+                const color = WEIGHT_PALETTE[i % WEIGHT_PALETTE.length];
+                const pctText = row.weight.toFixed(1) + '%';
+                const inside = row.weight >= 8 ? pctText : '';
+                const name = String(row.name || '').trim() || row.code;
+                return '<button type="button" class="seg" data-code="' + escapeHtml(row.code) +
+                    '" data-name="' + escapeHtml(name) +
+                    '" data-pct="' + pctText +
+                    '" data-color="' + color +
+                    '" style="flex:' + row.weight + ' 1 0;background:' + color +
+                    '" aria-label="' + escapeHtml(name + ' ' + pctText) + '">' +
+                    inside + '</button>';
+            }).join('');
+            const legend = weights.map((row, i) => {
+                const color = WEIGHT_PALETTE[i % WEIGHT_PALETTE.length];
+                const name = String(row.name || '').trim() || row.code;
+                return '<div class="item"><span class="swatch" style="background:' + color +
+                    '"></span><span>' + escapeHtml(name) +
+                    '</span><span class="pct">' + row.weight.toFixed(1) + '%</span></div>';
+            }).join('');
+            el.innerHTML = weights.length
+                ? '<div class="share" role="group" aria-label="' +
+                    escapeHtml(weights.map((row) => {
+                        const name = String(row.name || '').trim() || row.code;
+                        return name + ' ' + row.weight.toFixed(1) + '%';
+                    }).join('，')) +
+                    '">' + segs + '</div><div class="legend">' + legend + '</div>'
+                : '';
+            if (weightPopCode) {
+                const seg = el.querySelector('.seg[data-code="' + weightPopCode + '"]');
+                if (seg) showWeightPop(seg);
+                else hideWeightPop();
+            }
         }
 
-        function screenTier() {
-            const w = window.innerWidth;
-            if (w <= 640) return 'sm';
-            if (w <= 1024) return 'md';
-            return 'lg';
-        }
-
-        function drawBarChart() {
-            const tier = screenTier();
-            const mq = tier !== 'lg';
-            const sm = tier === 'sm';
-            const bar = document.getElementById('weightBarChart');
-            if (!bar) return;
-            bar.removeEventListener('click', onBarCanvasClick);
-            if (barChart) barChart.destroy();
-            const sorted = visibleBarRows();
-            const titleStyle = {
-                display: true,
-                color: cssVar('--chart-title'),
-                font: { size: mq ? 12 : 14, weight: '600' }
-            };
-            barChart = new Chart(bar.getContext('2d'), {
-                type: 'bar',
-                data: {
-                    labels: sorted.map((r) => displayLabel(r)),
-                    datasets: [{
-                        label: '市值',
-                        data: sorted.map((r) => r.market_value),
-                        backgroundColor: 'rgba(201, 168, 76, 0.75)',
-                        borderRadius: 4
-                    }]
-                },
-                options: {
-                    indexAxis: 'y',
-                    responsive: true,
-                    aspectRatio: sm ? 0.5 : (mq ? 0.65 : 0.85),
-                    plugins: {
-                        title: { ...titleStyle, text: '市值（现价×持仓）' },
-                        legend: { display: false },
-                        ...shareTooltipFor(sorted)
-                    },
-                    scales: {
-                        x: {
-                            beginAtZero: true,
-                            ticks: {
-                                color: cssVar('--chart-muted'),
-                                callback: (v) => formatGrouped(Number(v), 0)
-                            },
-                            grid: { color: cssVar('--chart-grid') }
-                        },
-                        y: {
-                            ticks: { color: cssVar('--chart-muted'), autoSkip: false, font: { size: sm ? 8 : 9 } },
-                            grid: { color: cssVar('--chart-grid') }
-                        }
-                    }
-                }
+        function bindWeightPop() {
+            const weightsEl = document.getElementById('weights');
+            if (!weightsEl || weightsEl.dataset.bound === '1') return;
+            weightsEl.dataset.bound = '1';
+            weightsEl.addEventListener('click', (ev) => {
+                const seg = ev.target.closest('.seg');
+                if (!seg) return;
+                if (weightPopCode === seg.dataset.code) hideWeightPop();
+                else showWeightPop(seg);
             });
-            bar.style.cursor = 'pointer';
-            bar.addEventListener('click', onBarCanvasClick);
-            syncBarReset();
-        }
-
-        function drawCharts(rows, { resetHidden = true } = {}) {
-            const tier = screenTier();
-            const mq = tier !== 'lg';
-            const sm = tier === 'sm';
-            const titleStyle = {
-                display: true,
-                color: cssVar('--chart-title'),
-                font: { size: mq ? 12 : 14, weight: '600' }
-            };
-            const colors = [
-                'rgba(59, 138, 138, 0.88)',
-                'rgba(201, 168, 76, 0.75)',
-                'rgba(138, 180, 200, 0.75)',
-                'rgba(227, 193, 99, 0.55)',
-                'rgba(148, 120, 200, 0.75)',
-                'rgba(76, 175, 80, 0.55)',
-                'rgba(244, 67, 54, 0.45)',
-                'rgba(255, 152, 0, 0.55)',
-                'rgba(33, 150, 243, 0.5)',
-                'rgba(156, 39, 176, 0.5)'
-            ];
-            const pie = document.getElementById('weightPieChart');
-            if (weightChart) weightChart.destroy();
-            chartAllRows = [...rows];
-            if (resetHidden) hiddenBarCodes.clear();
-            const pieRows = [...rows].sort((a, b) => b.market_value - a.market_value);
-            weightChart = new Chart(pie.getContext('2d'), {
-                type: 'doughnut',
-                data: {
-                    labels: pieRows.map((r) => displayLabel(r)),
-                    datasets: [{
-                        data: pieRows.map((r) => r.weight),
-                        backgroundColor: colors,
-                        borderColor: cssVar('--chart-slice-border'),
-                        borderWidth: 2
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    aspectRatio: sm ? 1 : (mq ? 1.15 : 1.35),
-                    cutout: '50%',
-                    plugins: {
-                        title: { ...titleStyle, text: '市值仓位占比' },
-                        legend: { position: 'bottom', labels: { color: cssVar('--chart-muted'), font: { size: mq ? 9 : 10 }, boxWidth: 10 } },
-                        ...shareTooltipFor(pieRows)
-                    }
-                }
+            document.addEventListener('click', (ev) => {
+                if (!weightPopCode) return;
+                if (ev.target.closest('.seg') || ev.target.closest('#weight-pop')) return;
+                hideWeightPop();
             });
-            drawBarChart();
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') hideWeightPop();
+            });
         }
 
         function syncNumToggle() {
@@ -1361,7 +1250,6 @@
             syncNumToggle();
             if (lastPayload) applySummary(lastPayload, lastCostSum, origin.length);
             renderTable();
-            if (origin.length) drawCharts(origin, { resetHidden: false });
         }
 
         function bindNumToggle() {
@@ -1379,11 +1267,11 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             bindGate();
-            applyChartDefaults();
             bindMoneyCnToggle();
             bindNumToggle();
             bindThemeToggle();
             bindJumpDialog();
+            bindWeightPop();
             document.getElementById('holdTableBody').addEventListener('click', async (e) => {
                 const jump = e.target.closest('.etf-jump');
                 if (jump) {
@@ -1425,23 +1313,11 @@
                 empty.textContent = '持仓列表为空。';
             }
             renderTable();
-            drawCharts(rows);
-            document.getElementById('barChartReset').addEventListener('click', resetBarChart);
+            renderWeights(rows);
             document.querySelectorAll('#holdTable th').forEach((th) => {
                 th.addEventListener('click', () => {
                     if (th.dataset.sort) sortTable(th.dataset.sort);
                 });
-            });
-            let lastTier = screenTier();
-            window.addEventListener('resize', () => {
-                window.clearTimeout(window.__10etfResize);
-                window.__10etfResize = window.setTimeout(() => {
-                    const next = screenTier();
-                    if (next === lastTier) return;
-                    lastTier = next;
-                    applyChartDefaults();
-                    if (origin.length) drawCharts(origin, { resetHidden: false });
-                }, 180);
             });
         });
     </script>
