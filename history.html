@@ -657,7 +657,7 @@
                         </svg>
                     </button>
                     <div class="chart-head">
-                        <span class="title">总每日涨幅</span>
+                        <span class="title">持仓每日涨幅</span>
                         <span class="meta" id="meta-acct-daily-pct">—</span>
                     </div>
                     <canvas id="chart-acct-daily-pct"></canvas>
@@ -1649,8 +1649,8 @@
         function dailyReturnPct(date) {
             const idx = allDates.indexOf(date);
             if (idx <= 0) return NaN;
-            const cur = accountByDate[date]?.total;
-            const prev = accountByDate[allDates[idx - 1]]?.total;
+            const cur = accountByDate[date]?.mv;
+            const prev = accountByDate[allDates[idx - 1]]?.mv;
             if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return NaN;
             return (cur - prev) / Math.abs(prev) * 100;
         }
