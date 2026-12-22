@@ -446,6 +446,31 @@
             justify-content: flex-end;
             min-height: 0;
         }
+        .pos-axis-sort {
+            position: relative;
+            padding: 2px 14px 2px 0;
+            margin: 0;
+            border: none;
+            background: none;
+            font: inherit;
+            font-size: inherit;
+            color: inherit;
+            cursor: pointer;
+            line-height: inherit;
+            text-align: right;
+        }
+        .pos-axis-sort:hover { color: var(--gold); }
+        .pos-axis-sort.sort-asc::after,
+        .pos-axis-sort.sort-desc::after {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 10px;
+            color: var(--gold);
+        }
+        .pos-axis-sort.sort-asc::after { content: "↑"; }
+        .pos-axis-sort.sort-desc::after { content: "↓"; }
         .pos-bar-cols {
             display: flex;
             flex: 1;
@@ -912,7 +937,7 @@
             return (
                 `红利 <b>${div.toFixed(1)}%</b>（目标 60）｜海外 <b>${sea.toFixed(1)}%</b> + 商品 <b>${cmd.toFixed(1)}%</b> = <b>${(sea + cmd).toFixed(1)}%</b>（目标 20）` +
                 `｜现金 <b>${cash.toFixed(1)}%</b>，仓位 <b>${pos.toFixed(1)}%</b><br>` +
-                '竖条图：列＝品种（名在底）、上→下 KDJ-K/BOLL%/目标%；点击色块显示数值。'
+                '竖条图：列＝品种（名在底）、上→下 KDJ-K/BOLL%/目标%；点击左侧指标名排序 · 点击色块显示数值。'
             );
         }
         async function buildPositionPoints(holdCodes) {
@@ -954,16 +979,33 @@
         }
         const positionViz = (function () {
             const PB_MAX = 1.2;
-            function relPopLabel(p) {
+            let cachedPts = null;
+            let posSortKey = null;
+            let posSortDir = 'desc';
+            function posSortValue(p, metric) {
+                if (metric === 'k') return p.k;
+                if (metric === 'pb') return p.pb;
+                return p.relT;
+            }
+            function sortedPoints(points) {
+                if (!posSortKey) return points;
+                const dir = posSortDir === 'asc' ? 1 : -1;
+                return [...points].sort((a, b) => dir * (posSortValue(a, posSortKey) - posSortValue(b, posSortKey)));
+            }
+            function axisSortBtn(metric, label) {
+                const active = posSortKey === metric ? ' sort-' + posSortDir : '';
                 return (
-                    '持仓' + p.w.toFixed(2) + '%·目标' + p.t + '%·相对' + p.relT.toFixed(1) + '%'
+                    '<button type="button" class="pos-axis-sort' + active + '" data-pos-sort="' + metric + '">' +
+                    label + '</button>'
                 );
+            }
+            function relPopLabel(p) {
+                return '持仓' + p.w.toFixed(2) + '%·目标' + p.t + '%';
             }
             function relPopHtml(p) {
                 return (
                     '持仓 <b>' + escapeHtml(p.w.toFixed(2) + '%') + '</b><br>' +
-                    '目标 <b>' + escapeHtml(String(p.t) + '%') + '</b><br>' +
-                    '相对 <b>' + escapeHtml(p.relT.toFixed(1) + '%') + '</b>'
+                    '目标 <b>' + escapeHtml(String(p.t) + '%') + '</b>'
                 );
             }
             function barSeg(metric, pct, fillClass, ariaLabel, segClass, popHtml) {
@@ -982,7 +1024,7 @@
             function renderBoard(points) {
                 const board = document.getElementById('pos-viz-board');
                 if (!board) return;
-                const cols = points.map((p) => {
+                const cols = sortedPoints(points).map((p) => {
                     const relPct = (p.relT / 200) * 100;
                     const relCls = p.relT > 100.5 ? 'rel-over' : 'rel-under';
                     const kVal = String(p.k);
@@ -1003,11 +1045,11 @@
                     );
                 }).join('');
                 board.innerHTML =
-                    '<div class="pos-bar-axis" aria-hidden="true">' +
+                    '<div class="pos-bar-axis" aria-label="指标排序">' +
                     '<div class="pos-bar-axis-stack">' +
-                    '<div class="pos-bar-axis-seg">KDJ-K</div>' +
-                    '<div class="pos-bar-axis-seg">BOLL%</div>' +
-                    '<div class="pos-bar-axis-seg">目标%</div>' +
+                    '<div class="pos-bar-axis-seg">' + axisSortBtn('k', 'KDJ-K') + '</div>' +
+                    '<div class="pos-bar-axis-seg">' + axisSortBtn('pb', 'BOLL%') + '</div>' +
+                    '<div class="pos-bar-axis-seg">' + axisSortBtn('rel', '目标%') + '</div>' +
                     '</div>' +
                     '<div class="pos-bar-axis-spacer"></div>' +
                     '</div>' +
@@ -1017,6 +1059,24 @@
                 if (!board || board.dataset.posBarBound) return;
                 board.dataset.posBarBound = '1';
                 board.addEventListener('click', (e) => {
+                    const sortBtn = e.target.closest('[data-pos-sort]');
+                    if (sortBtn && board.contains(sortBtn)) {
+                        const key = sortBtn.dataset.posSort;
+                        if (posSortKey === key) {
+                            posSortDir = posSortDir === 'asc' ? 'desc' : 'asc';
+                        } else {
+                            posSortKey = key;
+                            posSortDir = 'desc';
+                        }
+                        if (cachedPts) {
+                            renderBoard(cachedPts);
+                            requestAnimationFrame(() => {
+                                syncPosBarPlotHeight();
+                                requestAnimationFrame(syncPosBarPlotHeight);
+                            });
+                        }
+                        return;
+                    }
                     const fill = e.target.closest('.pos-bar-fill');
                     if (!fill || !board.contains(fill)) return;
                     const seg = fill.closest('.pos-bar-seg');
@@ -1037,11 +1097,12 @@
                     section.hidden = false;
                     const sub = document.getElementById('pos-viz-sub');
                     if (sub && holdPayload.date) {
-                        sub.textContent = holdPayload.date + ' · 列＝品种（底）、上→下 KDJ-K/BOLL%/目标%，点击色块看数值';
+                        sub.textContent = holdPayload.date + ' · 列＝品种（底）、上→下 KDJ-K/BOLL%/目标%；点击左侧指标名排序，点击色块看数值';
                     }
                     const foot = document.getElementById('pos-viz-foot');
                     if (foot) foot.innerHTML = positionVizFootHtml(holdPayload);
                     const board = document.getElementById('pos-viz-board');
+                    cachedPts = pts;
                     renderBoard(pts);
                     bindBoardClicks(board);
                     requestAnimationFrame(() => {
