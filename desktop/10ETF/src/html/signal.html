@@ -381,29 +381,149 @@
         .pos-viz-head { margin-bottom: 10px; }
         .pos-chartbox {
             position: relative;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-2xl);
-            padding: 10px 12px 6px;
+            background: transparent;
+            padding: 10px 0 6px;
+            container-type: inline-size;
         }
-        .pos-chartbox canvas { display: block; width: 100%; height: auto; }
-        .pos-tip {
+        .pos-bar-board {
+            display: flex;
+            gap: 0;
+            overflow-x: auto;
+            margin-top: 4px;
+            --chart-aspect: 3;
+            background: transparent;
+        }
+        @media (max-width: 1024px) {
+            .pos-bar-board { --chart-aspect: 2.4; }
+        }
+        @media (max-width: 640px) {
+            .pos-bar-board { --chart-aspect: 1.7; }
+        }
+        .pos-bar-axis {
+            flex: 0 0 52px;
+            display: flex;
+            flex-direction: column;
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            line-height: 1.2;
+            text-align: right;
+            padding-right: 6px;
+        }
+        .pos-bar-axis-spacer { flex: 0 0 auto; height: 42px; }
+        .pos-bar-axis-stack {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            height: var(--pos-plot-h, calc((100cqw - 56px) / var(--chart-aspect)));
+            min-height: 120px;
+        }
+        .pos-bar-axis-seg {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            min-height: 0;
+        }
+        .pos-bar-cols {
+            display: flex;
+            flex: 1;
+            gap: 0;
+            min-width: 0;
+        }
+        .pos-bar-col {
+            flex: 1 1 0;
+            min-width: 32px;
+            display: flex;
+            flex-direction: column;
+            --pos-col-surface: color-mix(in srgb, var(--text-primary) 2%, var(--bg-card));
+        }
+        .pos-bar-cols .pos-bar-col:nth-child(even) {
+            --pos-col-surface: color-mix(in srgb, var(--text-primary) 9%, var(--bg-card));
+        }
+        .pos-bar-stack {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            height: var(--pos-plot-h, calc((100cqw - 56px) / var(--chart-aspect)));
+            min-height: 120px;
+            box-sizing: border-box;
+            padding: 3px 0;
+            background: transparent;
+        }
+        .pos-bar-seg {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+            box-sizing: border-box;
+        }
+        .pos-bar-track {
             position: absolute;
-            pointer-events: none;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 9px 12px;
-            font-size: 0.82rem;
-            line-height: 1.6;
-            white-space: nowrap;
-            opacity: 0;
-            transition: opacity 0.12s;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-            z-index: 9;
+            inset: 0;
+            background: var(--pos-col-surface);
         }
-        .pos-tip b { font-size: 0.88rem; }
-        .pos-tip .k { color: var(--text-dim); }
+        .pos-bar-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: none;
+            padding: 0;
+            margin: 0;
+            cursor: pointer;
+            min-height: 1px;
+            z-index: 0;
+            border-radius: 1px;
+        }
+        .pos-bar-fill.rel-over { background: color-mix(in srgb, var(--bad) 62%, transparent); }
+        .pos-bar-fill.rel-under { background: color-mix(in srgb, #6FA8C9 62%, transparent); }
+        .pos-bar-fill.k { background: color-mix(in srgb, var(--gold) 65%, transparent); }
+        .pos-bar-fill.pb { background: color-mix(in srgb, #7eb6d9 62%, transparent); }
+        .pos-bar-pop {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 3;
+            padding: 3px 6px;
+            font-size: 0.7rem;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-primary);
+            background: var(--bg-secondary);
+            border: 1px solid var(--gold);
+            border-radius: 4px;
+            box-shadow: 0 2px 10px color-mix(in srgb, var(--text-primary) 14%, transparent);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .pos-bar-seg.is-active .pos-bar-pop { display: block; }
+        .pos-bar-pop-multi {
+            line-height: 1.4;
+            text-align: left;
+            padding: 5px 8px;
+            white-space: normal;
+        }
+        .pos-bar-name {
+            flex: 0 0 auto;
+            min-height: 42px;
+            padding: 4px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            font-size: 0.68rem;
+            line-height: 1.25;
+            text-align: center;
+            color: var(--text-primary);
+            background: var(--pos-col-surface);
+            box-sizing: border-box;
+        }
+        .pos-bar-name small {
+            font-size: 0.62rem;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
         .pos-legend {
             display: flex;
             flex-wrap: wrap;
@@ -427,25 +547,6 @@
             line-height: 1.75;
         }
         .pos-foot b { color: var(--text-secondary); font-weight: 600; }
-        .pos-table-wrap { overflow-x: auto; margin-top: 12px; }
-        .pos-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.78rem;
-        }
-        .pos-table th,
-        .pos-table td {
-            padding: 6px 8px;
-            text-align: right;
-            border-bottom: 1px solid var(--border);
-            font-variant-numeric: tabular-nums;
-        }
-        .pos-table th:first-child,
-        .pos-table td:first-child { text-align: left; }
-        .pos-table th { color: var(--text-dim); font-weight: 500; }
-        .pos-table tr:hover td { background: var(--gold-dim); }
-        .pos-table .pos-pp { color: var(--good); }
-        .pos-table .neg-pp { color: var(--bad); }
         @media (max-width: 1024px) {
             :root { --container-pad: 18px; }
             .container { padding-top: 20px; }
@@ -506,24 +607,18 @@
                 <div class="panel-head pos-viz-head">
                     <span class="accent-line" aria-hidden="true"></span>
                     <h2 class="panel-title">持仓定位</h2>
-                    <span class="panel-sub" id="pos-viz-sub">横轴：占总资产比例比目标多/少几个百分点　纵轴：价格在布林带中的位置（%B）</span>
+                    <span class="panel-sub" id="pos-viz-sub">横纵对调：每列一只 ETF，每行一个指标；纵向小方块自下而上填充</span>
                 </div>
                 <div class="pos-chartbox">
-                    <canvas id="pos-viz-canvas" aria-label="持仓定位散点图"></canvas>
-                    <div class="pos-tip" id="pos-viz-tip"></div>
+                    <div class="pos-bar-board" id="pos-viz-board" aria-label="持仓三指标竖条图"></div>
                 </div>
                 <div class="pos-legend" aria-label="持仓定位图例">
-                    <span><i style="background:var(--bad)"></i>超配（高于目标）</span>
-                    <span><i style="background:#6FA8C9"></i>欠配（低于目标）</span>
-                    <span><i style="background:var(--gold)"></i>%B 0.55 买点线 / 偏离 0 线</span>
+                    <span><i style="background:var(--bad)"></i>目标% 超配</span>
+                    <span><i style="background:#6FA8C9"></i>目标% 欠配</span>
+                    <span><i style="background:var(--gold)"></i>KDJ-K</span>
+                    <span><i style="background:#7eb6d9"></i>BOLL%</span>
                 </div>
                 <div class="pos-foot" id="pos-viz-foot"></div>
-                <div class="pos-table-wrap">
-                    <table class="pos-table" id="pos-viz-tbl">
-                        <thead><tr><th>品种</th><th>占比</th><th>目标</th><th>偏离</th><th>%B</th><th>K</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
             </div>
             <div id="signal-grid" class="hist-grid"></div>
         </section>
@@ -684,6 +779,7 @@
             const d = bar && Number(bar.dps);
             return Number.isFinite(d) && d > 0 ? d : 0;
         }
+
         function latestPbK(series) {
             const n = series.close.length;
             for (let i = n - 1; i >= 0; i--) {
@@ -696,6 +792,17 @@
             }
             return { pb: 0.5, k: 50, div: false };
         }
+        function syncPosBarPlotHeight() {
+            const board = document.getElementById('pos-viz-board');
+            if (!board) return;
+            const canvas = document.querySelector('#signal-grid .chart-container canvas');
+            if (!canvas) {
+                board.style.removeProperty('--pos-plot-h');
+                return;
+            }
+            const h = Math.round(canvas.getBoundingClientRect().height);
+            if (h > 0) board.style.setProperty('--pos-plot-h', h + 'px');
+        }
         function positionVizFootHtml(j) {
             const tot = Number(j.total) || 1;
             const div = groupPct(j, POSITION_GROUPS['红利']);
@@ -706,7 +813,7 @@
             return (
                 `红利 <b>${div.toFixed(1)}%</b>（目标 60）｜海外 <b>${sea.toFixed(1)}%</b> + 商品 <b>${cmd.toFixed(1)}%</b> = <b>${(sea + cmd).toFixed(1)}%</b>（目标 20）` +
                 `｜现金 <b>${cash.toFixed(1)}%</b>，仓位 <b>${pos.toFixed(1)}%</b><br>` +
-                '点位＝持仓快照 + 本地<strong>不复权</strong>日 K（含实时价）；%B/K 与折线图同口径。除息日 %B 可能越界，圆点压在图内边界；仅 K 线含 dps 标「（分红）」。'
+                '竖条图：列＝品种（名在底）、上→下 KDJ-K/BOLL%/目标%；点击色块显示数值。'
             );
         }
         async function buildPositionPoints(holdCodes) {
@@ -739,6 +846,7 @@
                     t,
                     dev: Math.round((w - t) * 10) / 10,
                     pb: Math.round(pb * 100) / 100,
+                    relT: Math.round((t > 0 ? (w / t) * 100 : 0) * 10) / 10,
                     k: Math.round(k),
                     div: isDiv
                 });
@@ -746,245 +854,101 @@
             return pts;
         }
         const positionViz = (function () {
-            let bound = false;
-            let data = { points: [] };
-            const W = 1200;
-            const H = 720;
-            const L = 78;
-            const R = W - 28;
-            const T = 34;
-            const B = H - 62;
-            const XMIN = -16;
-            const XMAX = 10;
-            const YMIN = 0;
-            const YMAX = 1.2;
-            function colors() {
-                return {
-                    bg: cssVar('--bg-card') || '#1a2234',
-                    ink: cssVar('--text-primary') || '#e8edf5',
-                    muted: cssVar('--text-secondary') || '#8896ab',
-                    line: cssVar('--border') || '#1e2d45',
-                    hi: cssVar('--gold') || '#c9a84c',
-                    hot: cssVar('--bad') || '#f44336',
-                    cool: '#6FA8C9',
-                    buy: cssVar('--good') || '#4caf50',
-                    stroke: cssVar('--bg-card') || '#1a2234'
-                };
+            const PB_MAX = 1.2;
+            function relPopLabel(p) {
+                return (
+                    '持仓' + p.w.toFixed(2) + '%·目标' + p.t + '%·相对' + p.relT.toFixed(1) + '%'
+                );
             }
-            function X(v) { return L + ((v - XMIN) / (XMAX - XMIN)) * (R - L); }
-            function Y(v) { return B - ((v - YMIN) / (YMAX - YMIN)) * (B - T); }
-            function rr(ctx, x, y, w, h, r) {
-                ctx.beginPath();
-                ctx.moveTo(x + r, y);
-                ctx.arcTo(x + w, y, x + w, y + h, r);
-                ctx.arcTo(x + w, y + h, x, y + h, r);
-                ctx.arcTo(x, y + h, x, y, r);
-                ctx.arcTo(x, y, x + w, y, r);
-                ctx.closePath();
+            function relPopHtml(p) {
+                return (
+                    '持仓 <b>' + escapeHtml(p.w.toFixed(2) + '%') + '</b><br>' +
+                    '目标 <b>' + escapeHtml(String(p.t) + '%') + '</b><br>' +
+                    '相对 <b>' + escapeHtml(p.relT.toFixed(1) + '%') + '</b>'
+                );
             }
-            function draw() {
-                const cv = document.getElementById('pos-viz-canvas');
-                if (!cv || !data.points.length) return;
-                const ctx = cv.getContext('2d');
-                const COL = colors();
-                const DPR = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-                cv.width = W * DPR;
-                cv.height = H * DPR;
-                cv.style.aspectRatio = W + ' / ' + H;
-                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-                ctx.clearRect(0, 0, W, H);
-                ctx.fillStyle = COL.bg;
-                rr(ctx, 0, 0, W, H, 10);
-                ctx.fill();
-                const zx = X(0);
-                const by = Y(0.55);
-                ctx.fillStyle = 'rgba(244,67,54,.06)';
-                ctx.fillRect(zx, T, R - zx, by - T);
-                ctx.fillStyle = 'rgba(76,175,80,.055)';
-                ctx.fillRect(L, by, zx - L, B - by);
-                ctx.strokeStyle = 'rgba(136,150,171,.12)';
-                ctx.lineWidth = 1;
-                for (let v = -15; v <= 10; v += 5) {
-                    ctx.beginPath();
-                    ctx.moveTo(X(v), T);
-                    ctx.lineTo(X(v), B);
-                    ctx.stroke();
-                }
-                for (let v = 0; v <= 1.2; v += 0.3) {
-                    ctx.beginPath();
-                    ctx.moveTo(L, Y(v));
-                    ctx.lineTo(R, Y(v));
-                    ctx.stroke();
-                }
-                ctx.setLineDash([7, 6]);
-                ctx.strokeStyle = COL.hi + '99';
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(zx, T);
-                ctx.lineTo(zx, B);
-                ctx.stroke();
-                ctx.beginPath();
-                ctx.moveTo(L, Y(0));
-                ctx.lineTo(R, Y(0));
-                ctx.stroke();
-                ctx.setLineDash([3, 7]);
-                ctx.strokeStyle = COL.hi + '66';
-                ctx.beginPath();
-                ctx.moveTo(L, by);
-                ctx.lineTo(R, by);
-                ctx.stroke();
-                ctx.setLineDash([]);
-                ctx.fillStyle = COL.muted;
-                ctx.font = '12px var(--font-sans), system-ui, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'top';
-                for (let v = -15; v <= 10; v += 5) ctx.fillText((v > 0 ? '+' : '') + v, X(v), B + 10);
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                for (let v = 0; v <= 1.2 + 1e-9; v += 0.3) ctx.fillText(v.toFixed(1), L - 10, Y(v));
-                ctx.textAlign = 'left';
-                ctx.fillText('%B ↑', L + 6, T - 20);
-                ctx.textAlign = 'center';
-                ctx.fillText('← 欠配　　偏离目标（百分点）　　超配 →', (L + R) / 2, B + 34);
-                ctx.font = '15px var(--font-sans), system-ui, sans-serif';
-                ctx.fillStyle = COL.ink;
-                ctx.textAlign = 'left';
-                ctx.fillText('欠配 · 价高 → 等回落', L + 14, T + 12);
-                ctx.textAlign = 'right';
-                ctx.fillText('超配 · 价高 → 先减这格', R - 14, T + 12);
-                ctx.textAlign = 'left';
-                ctx.fillText('欠配 · 价低 → 先买这格', L + 14, B - 30);
-                ctx.textAlign = 'right';
-                ctx.fillText('超配 · 价低 → 等反抽小批', R - 14, B - 30);
-                ctx.fillStyle = COL.muted;
-                ctx.font = '12px var(--font-sans), system-ui, sans-serif';
-                ctx.textAlign = 'right';
-                ctx.fillText('%B 0.55 买点线', R - 14, by - 8);
-                ctx.fillText('偏离 0（正好等于目标）', R - 14, Y(0) - 8);
-                const placed = [];
-                const hit = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
-                data.points.forEach((p) => {
-                    p.px = X(p.dev);
-                    p.py = Y(Math.max(YMIN, Math.min(YMAX, p.pb)));
-                });
-                data.points.forEach((p) => {
-                    const name = p.name + '[' + p.code + ']' + (p.div ? '（分红）' : '');
-                    const meta = (p.dev > 0 ? '+' : '') + p.dev.toFixed(1) + 'pp · %B ' + p.pb.toFixed(2);
-                    const w = Math.max(ctx.measureText(name).width, ctx.measureText(meta).width) + 10;
-                    const h = 34;
-                    const cands = [
-                        [p.px + 13, p.py - h / 2], [p.px - 13 - w, p.py - h / 2],
-                        [p.px - w / 2, p.py - h - 14], [p.px - w / 2, p.py + 14],
-                        [p.px + 13, p.py - h - 14], [p.px - 13 - w, p.py - h - 14],
-                        [p.px + 13, p.py + 14], [p.px - 13 - w, p.py + 14]
-                    ];
-                    let box = null;
-                    for (const c of cands) {
-                        const b = { l: c[0], t: c[1], r: c[0] + w, b: c[1] + h };
-                        if (b.l < L + 2 || b.r > R - 2 || b.t < T + 22 || b.b > B - 34) continue;
-                        if (placed.some((o) => hit(b, o))) continue;
-                        if (data.points.some((q) => q !== p && q.px > b.l && q.px < b.r && q.py > b.t && q.py < b.b)) continue;
-                        box = b;
-                        break;
-                    }
-                    if (!box) box = { l: p.px + 13, t: p.py - h - 14, r: p.px + 13 + w, b: p.py + 20 };
-                    placed.push(box);
-                    p.box = box;
-                    ctx.textAlign = 'left';
-                    ctx.textBaseline = 'top';
-                    ctx.fillStyle = COL.ink;
-                    ctx.font = '13px var(--font-sans), system-ui, sans-serif';
-                    ctx.fillText(name, box.l, box.t + 1);
-                    ctx.fillStyle = COL.muted;
-                    ctx.font = '12px var(--font-sans), system-ui, sans-serif';
-                    ctx.fillText(meta, box.l, box.t + 18);
-                    ctx.beginPath();
-                    ctx.arc(p.px, p.py, 7, 0, Math.PI * 2);
-                    ctx.fillStyle = p.dev > 0 ? COL.hot : COL.cool;
-                    ctx.fill();
-                    ctx.strokeStyle = COL.stroke;
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                });
+            function barSeg(metric, pct, fillClass, ariaLabel, segClass, popHtml) {
+                const h = Math.max(0, Math.min(100, pct));
+                const segCls = segClass ? ' ' + segClass : '';
+                const popCls = popHtml ? ' pos-bar-pop-multi' : '';
+                const popBody = popHtml != null ? popHtml : escapeHtml(ariaLabel);
+                return (
+                    '<div class="pos-bar-seg' + segCls + '" data-metric="' + metric + '">' +
+                    '<div class="pos-bar-track"></div>' +
+                    '<button type="button" class="pos-bar-fill ' + fillClass + '" style="height:' + h + '%" aria-label="' + escapeHtml(ariaLabel) + '"></button>' +
+                    '<span class="pos-bar-pop' + popCls + '">' + popBody + '</span>' +
+                    '</div>'
+                );
             }
-            function nearest(mx, my) {
-                let best = null;
-                let bd = 26 * 26;
-                data.points.forEach((p) => {
-                    const dx = p.px - mx;
-                    const dy = p.py - my;
-                    const d = dx * dx + dy * dy;
-                    if (d < bd) { bd = d; best = p; }
-                });
-                if (!best) {
-                    for (const p of data.points) {
-                        const b = p.box;
-                        if (b && mx > b.l - 4 && mx < b.r + 4 && my > b.t - 4 && my < b.b + 4) { best = p; break; }
-                    }
-                }
-                return best;
+            function renderBoard(points) {
+                const board = document.getElementById('pos-viz-board');
+                if (!board) return;
+                const cols = points.map((p) => {
+                    const relPct = (p.relT / 200) * 100;
+                    const relCls = p.relT > 100.5 ? 'rel-over' : 'rel-under';
+                    const kVal = String(p.k);
+                    const pbCl = Math.max(0, Math.min(PB_MAX, p.pb));
+                    const pbPct = (pbCl / PB_MAX) * 100;
+                    const pbVal = p.pb.toFixed(2);
+                    const div = p.div ? '（分红）' : '';
+                    return (
+                        '<div class="pos-bar-col" data-code="' + escapeHtml(p.code) + '">' +
+                        '<div class="pos-bar-stack">' +
+                        barSeg('k', p.k, 'k', kVal) +
+                        barSeg('pb', pbPct, 'pb', pbVal) +
+                        barSeg('rel', relPct, relCls, relPopLabel(p), relCls, relPopHtml(p)) +
+                        '</div>' +
+                        '<div class="pos-bar-name">' + escapeHtml(p.name) +
+                        '<small>' + escapeHtml(p.code + div) + '</small></div>' +
+                        '</div>'
+                    );
+                }).join('');
+                board.innerHTML =
+                    '<div class="pos-bar-axis" aria-hidden="true">' +
+                    '<div class="pos-bar-axis-stack">' +
+                    '<div class="pos-bar-axis-seg">KDJ-K</div>' +
+                    '<div class="pos-bar-axis-seg">BOLL%</div>' +
+                    '<div class="pos-bar-axis-seg">目标%</div>' +
+                    '</div>' +
+                    '<div class="pos-bar-axis-spacer"></div>' +
+                    '</div>' +
+                    '<div class="pos-bar-cols">' + cols + '</div>';
             }
-            function fillTable() {
-                const tb = document.querySelector('#pos-viz-tbl tbody');
-                if (!tb) return;
-                tb.innerHTML = '';
-                data.points.slice().sort((a, b) => b.dev - a.dev).forEach((p) => {
-                    const tr = document.createElement('tr');
-                    const devCls = p.dev > 0 ? 'neg-pp' : 'pos-pp';
-                    tr.innerHTML =
-                        '<td>' + escapeHtml(p.name + '[' + p.code + ']' + (p.div ? '（分红）' : '')) + '</td>' +
-                        '<td>' + p.w.toFixed(2) + '%</td><td>' + p.t.toFixed(0) + '%</td>' +
-                        '<td class="' + devCls + '">' + (p.dev > 0 ? '+' : '') + p.dev.toFixed(1) + 'pp</td>' +
-                        '<td>' + p.pb.toFixed(2) + '</td><td>' + p.k.toFixed(0) + '</td>';
-                    tb.appendChild(tr);
+            function bindBoardClicks(board) {
+                if (!board || board.dataset.posBarBound) return;
+                board.dataset.posBarBound = '1';
+                board.addEventListener('click', (e) => {
+                    const fill = e.target.closest('.pos-bar-fill');
+                    if (!fill || !board.contains(fill)) return;
+                    const seg = fill.closest('.pos-bar-seg');
+                    if (!seg) return;
+                    const was = seg.classList.contains('is-active');
+                    board.querySelectorAll('.pos-bar-seg.is-active').forEach((s) => s.classList.remove('is-active'));
+                    if (!was) seg.classList.add('is-active');
                 });
-            }
-            function bindOnce() {
-                if (bound) return;
-                bound = true;
-                const cv = document.getElementById('pos-viz-canvas');
-                const tip = document.getElementById('pos-viz-tip');
-                if (!cv || !tip) return;
-                cv.addEventListener('mousemove', (e) => {
-                    const rc = cv.getBoundingClientRect();
-                    const mx = ((e.clientX - rc.left) / rc.width) * W;
-                    const my = ((e.clientY - rc.top) / rc.height) * H;
-                    const p = nearest(mx, my);
-                    if (!p) { tip.style.opacity = 0; return; }
-                    tip.innerHTML =
-                        '<b>' + escapeHtml(p.name + ' [' + p.code + ']' + (p.div ? '（分红）' : '')) + '</b><br>' +
-                        '<span class="k">占比</span> ' + p.w.toFixed(2) + '%　<span class="k">目标</span> ' + p.t.toFixed(0) + '%<br>' +
-                        '<span class="k">偏离</span> ' + (p.dev > 0 ? '+' : '') + p.dev.toFixed(1) + 'pp　' +
-                        '<span class="k">%B</span> ' + p.pb.toFixed(2) + '　<span class="k">K</span> ' + p.k.toFixed(0);
-                    let x = e.clientX - rc.left + 16;
-                    let y = e.clientY - rc.top + 16;
-                    if (x + 230 > rc.width) x = e.clientX - rc.left - 230;
-                    tip.style.left = x + 'px';
-                    tip.style.top = y + 'px';
-                    tip.style.opacity = 1;
-                });
-                cv.addEventListener('mouseleave', () => { tip.style.opacity = 0; });
-                window.addEventListener('resize', () => { draw(); });
             }
             return {
                 async render(holdCodes) {
-                    bindOnce();
                     const section = document.getElementById('pos-viz');
                     const pts = await buildPositionPoints(holdCodes);
                     if (!section || !pts.length || !holdPayload) {
                         if (section) section.hidden = true;
                         return;
                     }
-                    data = { points: pts };
                     section.hidden = false;
                     const sub = document.getElementById('pos-viz-sub');
                     if (sub && holdPayload.date) {
-                        sub.textContent = holdPayload.date + ' · 横轴：占总资产比例比目标多/少几个百分点　纵轴：价格在布林带中的位置（%B）';
+                        sub.textContent = holdPayload.date + ' · 列＝品种（底）、上→下 KDJ-K/BOLL%/目标%，点击色块看数值';
                     }
                     const foot = document.getElementById('pos-viz-foot');
                     if (foot) foot.innerHTML = positionVizFootHtml(holdPayload);
-                    fillTable();
-                    draw();
+                    const board = document.getElementById('pos-viz-board');
+                    renderBoard(pts);
+                    bindBoardClicks(board);
+                    requestAnimationFrame(() => {
+                        syncPosBarPlotHeight();
+                        requestAnimationFrame(syncPosBarPlotHeight);
+                    });
                 }
             };
         })();
@@ -1507,6 +1471,7 @@
             renderSummary(latest.filter(Boolean));
             const holdCodesDraw = codesFromHold(holdPayload);
             await positionViz.render(holdCodesDraw);
+            syncPosBarPlotHeight();
             if (gen !== drawGen) return;
             const fsDlg = document.getElementById('chartFsDialog');
             if (fsSourceId && chartSeries[fsSourceId] && fsDlg && fsDlg.open) {
@@ -1730,9 +1695,12 @@
                 window.clearTimeout(window.__10etfResize);
                 window.__10etfResize = window.setTimeout(() => {
                     const next = screenTier();
-                    if (next === lastTier) return;
-                    lastTier = next;
-                    drawCharts();
+                    if (next !== lastTier) {
+                        lastTier = next;
+                        drawCharts();
+                    } else {
+                        syncPosBarPlotHeight();
+                    }
                 }, 180);
             });
         });
