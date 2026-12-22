@@ -790,11 +790,9 @@
                 if (series.upper[i] == null || series.lower[i] == null || series.k[i] == null) continue;
                 const up = series.upper[i];
                 const lo = series.lower[i];
-                let cl = series.close[i];
-                const dps = barDps(series.bars[i]);
-                if (dps > 0) cl += dps;
+                const cl = series.close[i];
                 const pb = up > lo ? (cl - lo) / (up - lo) : 0.5;
-                return { pb, k: series.k[i], div: dps > 0 };
+                return { pb, k: series.k[i], div: barDps(series.bars[i]) > 0 };
             }
             return { pb: 0.5, k: 50, div: false };
         }
@@ -808,7 +806,7 @@
             return (
                 `红利 <b>${div.toFixed(1)}%</b>（目标 60）｜海外 <b>${sea.toFixed(1)}%</b> + 商品 <b>${cmd.toFixed(1)}%</b> = <b>${(sea + cmd).toFixed(1)}%</b>（目标 20）` +
                 `｜现金 <b>${cash.toFixed(1)}%</b>，仓位 <b>${pos.toFixed(1)}%</b><br>` +
-                '点位＝当前持仓与全量日 K 末根；除息日 %B 按「收盘+每股分红」补回后计算；仅当日除息品种标「（分红）」。悬停任意点可看明细。'
+                '点位＝持仓快照 + 本地<strong>不复权</strong>日 K 名义价；%B/K 与下方折线图同一套 BOLL/KDJ。除息日 %B 可能 &lt;0 或 &gt;1，圆点压在图内边界显示；仅 K 线含 dps 的当日标「（分红）」。'
             );
         }
         async function buildPositionPoints(holdCodes) {
@@ -965,7 +963,10 @@
                 ctx.fillText('偏离 0（正好等于目标）', R - 14, Y(0) - 8);
                 const placed = [];
                 const hit = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
-                data.points.forEach((p) => { p.px = X(p.dev); p.py = Y(p.pb); });
+                data.points.forEach((p) => {
+                    p.px = X(p.dev);
+                    p.py = Y(Math.max(YMIN, Math.min(YMAX, p.pb)));
+                });
                 data.points.forEach((p) => {
                     const name = p.name + '[' + p.code + ']' + (p.div ? '（分红）' : '');
                     const meta = (p.dev > 0 ? '+' : '') + p.dev.toFixed(1) + 'pp · %B ' + p.pb.toFixed(2);
