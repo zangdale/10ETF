@@ -1,11 +1,11 @@
 {
-  "fetched_at": "2026-12-22T15:17:40",
-  "date": "2026-12-22",
+  "fetched_at": "2026-12-23T15:05:07",
+  "date": "2026-12-23",
   "position": 0.0,
-  "total": 333015.29,
-  "float_profit": 6578.68,
-  "total_value": 276152.6,
-  "available": 111.35,
+  "total": 333234.61,
+  "float_profit": 6796.44,
+  "total_value": 280690.7,
+  "available": 45337.07,
   "items": [
     {
       "code": "511010",
@@ -14,22 +14,22 @@
       "available": 200,
       "cost": 138.413,
       "cost_value": 27682.6,
-      "price": 140.799,
-      "market_value": 28159.8,
-      "pnl": 477.2,
-      "pnl_pct": 1.72
+      "price": 140.726,
+      "market_value": 28145.2,
+      "pnl": 462.6,
+      "pnl_pct": 1.67
     },
     {
       "code": "561580",
       "name": "央企红利",
-      "amount": 44900,
-      "available": 44400,
-      "cost": 1.226,
-      "cost_value": 55047.4,
-      "price": 1.292,
-      "market_value": 58010.8,
-      "pnl": 2963.4,
-      "pnl_pct": 5.38
+      "amount": 46900,
+      "available": 44900,
+      "cost": 1.229,
+      "cost_value": 57640.1,
+      "price": 1.303,
+      "market_value": 61110.7,
+      "pnl": 3470.6,
+      "pnl_pct": 6.02
     },
     {
       "code": "515180",
@@ -38,10 +38,10 @@
       "available": 25100,
       "cost": 1.317,
       "cost_value": 33056.7,
-      "price": 1.382,
-      "market_value": 34688.2,
-      "pnl": 1631.5,
-      "pnl_pct": 4.94
+      "price": 1.389,
+      "market_value": 34863.9,
+      "pnl": 1807.2,
+      "pnl_pct": 5.47
     },
     {
       "code": "159307",
@@ -50,70 +50,70 @@
       "available": 21000,
       "cost": 1.006,
       "cost_value": 21126.0,
-      "price": 1.068,
-      "market_value": 22428.0,
-      "pnl": 1302.0,
-      "pnl_pct": 6.16
+      "price": 1.075,
+      "market_value": 22575.0,
+      "pnl": 1449.0,
+      "pnl_pct": 6.86
     },
     {
       "code": "513870",
       "name": "纳指指数",
       "amount": 8900,
-      "available": 7900,
+      "available": 6700,
       "cost": 1.963,
       "cost_value": 17470.7,
-      "price": 2.058,
-      "market_value": 18316.2,
-      "pnl": 845.5,
-      "pnl_pct": 4.84
+      "price": 2.044,
+      "market_value": 18191.6,
+      "pnl": 720.9,
+      "pnl_pct": 4.13
     },
     {
       "code": "513650",
       "name": "标普ETF",
-      "amount": 13100,
-      "available": 12600,
-      "cost": 1.988,
-      "cost_value": 26042.8,
-      "price": 1.93,
-      "market_value": 25283.0,
-      "pnl": -759.8,
-      "pnl_pct": -2.92
+      "amount": 13600,
+      "available": 9300,
+      "cost": 1.986,
+      "cost_value": 27009.6,
+      "price": 1.922,
+      "market_value": 26139.2,
+      "pnl": -870.4,
+      "pnl_pct": -3.22
     },
     {
       "code": "520870",
       "name": "巴西ETF",
       "amount": 18700,
-      "available": 12700,
+      "available": 9400,
       "cost": 0.791,
       "cost_value": 14791.7,
-      "price": 0.948,
-      "market_value": 17727.6,
-      "pnl": 2935.9,
-      "pnl_pct": 19.85
+      "price": 0.933,
+      "market_value": 17447.1,
+      "pnl": 2655.4,
+      "pnl_pct": 17.95
     },
     {
       "code": "159985",
       "name": "豆粕ETF",
       "amount": 5000,
-      "available": 2800,
+      "available": 3400,
       "cost": 2.009,
       "cost_value": 10045.0,
-      "price": 2.223,
-      "market_value": 11115.0,
-      "pnl": 1070.0,
-      "pnl_pct": 10.65
+      "price": 2.206,
+      "market_value": 11030.0,
+      "pnl": 985.0,
+      "pnl_pct": 9.81
     },
     {
       "code": "518680",
       "name": "金ETF",
-      "amount": 1900,
-      "available": 1400,
-      "cost": 10.121,
-      "cost_value": 19229.9,
-      "price": 7.74,
-      "market_value": 14706.0,
-      "pnl": -4523.9,
-      "pnl_pct": -23.53
+      "amount": 2000,
+      "available": 1700,
+      "cost": 10.001,
+      "cost_value": 20002.0,
+      "price": 7.733,
+      "market_value": 15466.0,
+      "pnl": -4536.0,
+      "pnl_pct": -22.68
     },
     {
       "code": "511360",
@@ -122,10 +122,10 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.295,
-      "market_value": 45718.0,
-      "pnl": 656.4,
-      "pnl_pct": 1.46
+      "price": 114.305,
+      "market_value": 45722.0,
+      "pnl": 660.4,
+      "pnl_pct": 1.47
     }
   ]
 }
