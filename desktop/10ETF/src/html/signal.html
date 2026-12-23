@@ -374,9 +374,11 @@
             border-radius: var(--radius-2xl);
         }
         .pos-viz {
-            margin-bottom: 22px;
-            padding-bottom: 4px;
-            border-bottom: 1px solid var(--border);
+            margin-bottom: 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-2xl);
+            padding: 16px 14px 12px;
         }
         .pos-viz-head { margin-bottom: 10px; }
         .pos-chartbox {
@@ -502,7 +504,11 @@
         .pos-bar-fill.rel-over { background: color-mix(in srgb, var(--bad) 62%, transparent); }
         .pos-bar-fill.rel-under { background: color-mix(in srgb, #6FA8C9 62%, transparent); }
         .pos-bar-fill.k { background: color-mix(in srgb, var(--gold) 65%, transparent); }
+        .pos-bar-fill.k-low { background: color-mix(in srgb, var(--good) 65%, transparent); }
+        .pos-bar-fill.k-high { background: color-mix(in srgb, var(--bad) 65%, transparent); }
         .pos-bar-fill.pb { background: color-mix(in srgb, #7eb6d9 62%, transparent); }
+        .pos-bar-fill.pb-low { background: color-mix(in srgb, var(--good) 65%, transparent); }
+        .pos-bar-fill.pb-high { background: color-mix(in srgb, var(--bad) 65%, transparent); }
         .pos-bar-pop {
             display: none;
             position: absolute;
@@ -909,6 +915,16 @@
                     '目标 <b>' + escapeHtml(String(p.t) + '%') + '</b>'
                 );
             }
+            function kFillClass(k) {
+                if (k < 20) return 'k-low';
+                if (k > 80) return 'k-high';
+                return 'k';
+            }
+            function pbFillClass(pb) {
+                if (pb < 0.2) return 'pb-low';
+                if (pb > 0.8) return 'pb-high';
+                return 'pb';
+            }
             function barSeg(metric, pct, fillClass, ariaLabel, segClass, popHtml) {
                 const h = Math.max(0, Math.min(100, pct));
                 const segCls = segClass ? ' ' + segClass : '';
@@ -936,8 +952,8 @@
                     return (
                         '<div class="pos-bar-col" data-code="' + escapeHtml(p.code) + '">' +
                         '<div class="pos-bar-stack">' +
-                        barSeg('k', p.k, 'k', kVal) +
-                        barSeg('pb', pbPct, 'pb', pbVal) +
+                        barSeg('k', p.k, kFillClass(p.k), kVal) +
+                        barSeg('pb', pbPct, pbFillClass(p.pb), pbVal) +
                         barSeg('rel', relPct, relCls, relPopLabel(p), relCls, relPopHtml(p)) +
                         '</div>' +
                         '<div class="pos-bar-name">' + escapeHtml(p.name) +
