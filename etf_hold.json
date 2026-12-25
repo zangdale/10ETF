@@ -1,10 +1,10 @@
 {
-  "fetched_at": "2026-12-25T13:26:37",
+  "fetched_at": "2026-12-25T13:33:11",
   "date": "2026-12-25",
   "position": 0.0,
-  "total": 339490.29,
-  "float_profit": 8046.38,
-  "total_value": 259769.6,
+  "total": 339476.09,
+  "float_profit": 8028.28,
+  "total_value": 259755.4,
   "available": 69309.52,
   "items": [
     {
@@ -38,10 +38,10 @@
       "available": 22000,
       "cost": 1.011,
       "cost_value": 22747.5,
-      "price": 1.077,
-      "market_value": 24232.5,
-      "pnl": 1485.0,
-      "pnl_pct": 6.53
+      "price": 1.076,
+      "market_value": 24210.0,
+      "pnl": 1462.5,
+      "pnl_pct": 6.43
     },
     {
       "code": "513870",
@@ -62,10 +62,10 @@
       "available": 4600,
       "cost": 2.061,
       "cost_value": 9480.6,
-      "price": 1.956,
-      "market_value": 8997.6,
-      "pnl": -483.0,
-      "pnl_pct": -5.09
+      "price": 1.958,
+      "market_value": 9006.8,
+      "pnl": -473.8,
+      "pnl_pct": -5.0
     },
     {
       "code": "520870",
@@ -86,10 +86,10 @@
       "available": 5500,
       "cost": 2.026,
       "cost_value": 11143.0,
-      "price": 2.189,
-      "market_value": 12039.5,
-      "pnl": 896.5,
-      "pnl_pct": 8.05
+      "price": 2.19,
+      "market_value": 12045.0,
+      "pnl": 902.0,
+      "pnl_pct": 8.09
     },
     {
       "code": "518680",
@@ -98,10 +98,10 @@
       "available": 2100,
       "cost": 9.897,
       "cost_value": 20783.7,
-      "price": 7.777,
-      "market_value": 16331.7,
-      "pnl": -4452.0,
-      "pnl_pct": -21.42
+      "price": 7.772,
+      "market_value": 16321.2,
+      "pnl": -4462.5,
+      "pnl_pct": -21.47
     },
     {
       "code": "511010",
@@ -110,9 +110,9 @@
       "available": 200,
       "cost": 137.304,
       "cost_value": 27460.8,
-      "price": 140.694,
-      "market_value": 28138.8,
-      "pnl": 678.0,
+      "price": 140.695,
+      "market_value": 28139.0,
+      "pnl": 678.2,
       "pnl_pct": 2.47
     },
     {
@@ -122,9 +122,9 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.332,
-      "market_value": 45732.8,
-      "pnl": 671.2,
+      "price": 114.331,
+      "market_value": 45732.4,
+      "pnl": 670.8,
       "pnl_pct": 1.49
     }
   ]
