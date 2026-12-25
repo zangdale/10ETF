@@ -50,7 +50,7 @@ a.name:hover { color: var(--gold); }
     <p class="sub" id="updated"></p>
     <div class="cards" id="cards"></div>
     <h2>权重分布</h2>
-    <p class="sub">仓位% = 市值 ÷ 市值合计</p>
+    <p class="sub">持仓占比 = 市值 ÷ 总资产</p>
     <div id="weights"></div>
     <div id="weight-pop" class="weight-pop" hidden></div>
     <h2>持仓明细</h2>
@@ -67,7 +67,7 @@ a.name:hover { color: var(--gold); }
                     <th data-key="costValue">成本合计¥</th>
                     <th data-key="pnl">浮动盈亏¥</th>
                     <th data-key="pct">浮动盈亏%</th>
-                    <th data-key="weight">仓位%</th>
+                    <th data-key="weight">持仓占比</th>
                     <th data-key="dayPct">今日涨幅</th>
                     <th data-key="dayPnl">今日盈利</th>
                 </tr>
@@ -102,12 +102,13 @@ function parseHold(raw) {
         return { code: String(it.code || ""), name: String(it.name || ""), amount, cost, price, costValue, marketValue, pnl, pnlPct, weight: 0 };
     });
     const mvSum = items.reduce((s, r) => s + r.marketValue, 0);
-    for (const row of items) row.weight = mvSum > 0 ? (row.marketValue / mvSum) * 100 : 0;
+    const totalAssets = Number(raw.total || 0);
+    for (const row of items) row.weight = totalAssets > 0 ? (row.marketValue / totalAssets) * 100 : 0;
     const costSum = items.reduce((s, r) => s + r.costValue, 0);
     return {
         fetchedAt: raw.fetched_at || "",
         date: raw.date || "",
-        total: Number(raw.total || 0),
+        total: totalAssets,
         floatProfit: Number(raw.float_profit || 0),
         totalValue: raw.total_value == null ? mvSum : Number(raw.total_value),
         available: Number(raw.available || 0),
