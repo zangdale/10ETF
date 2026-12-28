@@ -594,7 +594,7 @@
                 </div>
                 <div class="chart-container">
                     <div class="chart-head">
-                        <span class="title">持仓每日涨幅</span>
+                        <span class="title">总资产每日涨幅</span>
                         <span class="meta" id="meta-acct-daily-pct">—</span>
                     </div>
                     <canvas id="chart-acct-daily-pct"></canvas>
@@ -1520,20 +1520,20 @@
             }
         }
 
-        function dailyReturnPct(date) {
+        function dailyReturnPctOf(date, pick) {
             const idx = allDates.indexOf(date);
             if (idx <= 0) return NaN;
-            const cur = accountByDate[date]?.mv;
-            const prev = accountByDate[allDates[idx - 1]]?.mv;
+            const cur = pick(accountByDate[date]);
+            const prev = pick(accountByDate[allDates[idx - 1]]);
             if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return NaN;
             return (cur - prev) / Math.abs(prev) * 100;
         }
 
-        function dailyReturnMvDelta(date) {
+        function dailyReturnDeltaOf(date, pick) {
             const idx = allDates.indexOf(date);
             if (idx <= 0) return NaN;
-            const cur = accountByDate[date]?.mv;
-            const prev = accountByDate[allDates[idx - 1]]?.mv;
+            const cur = pick(accountByDate[date]);
+            const prev = pick(accountByDate[allDates[idx - 1]]);
             if (!Number.isFinite(cur) || !Number.isFinite(prev)) return NaN;
             return cur - prev;
         }
@@ -1547,13 +1547,14 @@
             return '—';
         }
 
-        function drawDailyPct(canvasId, metaId, dates, values, amounts) {
+        function drawDailyPct(canvasId, metaId, dates, values, amounts, extra) {
+            const opts = extra || {};
             const lastPct = lastFinite(values);
             const lastAmt = amounts ? lastFinite(amounts) : NaN;
             const meta = document.getElementById(metaId);
             if (meta) meta.textContent = formatDailyPctAndAmt(lastPct, lastAmt);
             drawChart(canvasId, dates, [{
-                label: '当日涨幅',
+                label: opts.barLabel || '当日涨幅',
                 values,
                 color: 'rgba(136, 150, 171, 0.75)',
                 colors: values.map((v) => {
@@ -1651,9 +1652,12 @@
                 tooltip: (y) => Number.isFinite(y) ? '浮动盈亏% ' + y.toFixed(2) + '%' : '—',
                 tick: (v) => Number(v).toFixed(1) + '%'
             });
-            const dailyPcts = rangeDates.map((d) => dailyReturnPct(d));
-            const dailyMvDeltas = rangeDates.map((d) => dailyReturnMvDelta(d));
-            drawDailyPct('chart-acct-daily-pct', 'meta-acct-daily-pct', rangeDates, dailyPcts, dailyMvDeltas);
+            const totalPick = (a) => a?.total;
+            const dailyPcts = rangeDates.map((d) => dailyReturnPctOf(d, totalPick));
+            const dailyTotalDeltas = rangeDates.map((d) => dailyReturnDeltaOf(d, totalPick));
+            drawDailyPct('chart-acct-daily-pct', 'meta-acct-daily-pct', rangeDates, dailyPcts, dailyTotalDeltas, {
+                barLabel: '总资产日涨幅'
+            });
 
             const rangeTotals = intervalChange(rangeDates, (a) => a?.total);
             const rangePnls = intervalChange(rangeDates, (a) => a?.pnl);
@@ -1683,7 +1687,11 @@
                 beginAtZero: true
             });
 
-            drawDailyPct('chart-range-daily-pct', 'meta-range-daily-pct', rangeDates, dailyPcts, dailyMvDeltas);
+            const rangeDailyPnlPct = rangeDates.map((d) => dailyChange(d, (a) => a?.pnlPct));
+            const rangeDailyPnl = rangeDates.map((d) => dailyChange(d, (a) => a?.pnl));
+            drawDailyPct('chart-range-daily-pct', 'meta-range-daily-pct', rangeDates, rangeDailyPnlPct, rangeDailyPnl, {
+                barLabel: '当日浮动盈亏%'
+            });
 
             const dates = rangeDates;
 
