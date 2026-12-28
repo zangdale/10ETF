@@ -39,6 +39,10 @@
             --gold: #c9a84c;
             --gold-dim: rgba(201, 168, 76, 0.15);
             --teal: #3b8a8a;
+            --good: #4caf50;
+            --bad: #f44336;
+            --market-up: var(--bad);
+            --market-down: var(--good);
             --text-primary: #e8edf5;
             --text-secondary: #8896ab;
             --text-dim: #5a6678;
@@ -310,15 +314,15 @@
         .calendar-graph .cal-up-2 { fill: rgba(244, 67, 54, 0.5); }
         .calendar-graph .cal-up-3 { fill: rgba(244, 67, 54, 0.7); }
         .calendar-graph .cal-up-4 { fill: rgba(244, 67, 54, 0.92); }
-        .calendar-graph .cal-down-1 { fill: rgba(59, 138, 138, 0.32); }
-        .calendar-graph .cal-down-2 { fill: rgba(59, 138, 138, 0.52); }
-        .calendar-graph .cal-down-3 { fill: rgba(59, 138, 138, 0.74); }
-        .calendar-graph .cal-down-4 { fill: rgba(59, 138, 138, 0.96); }
+        .calendar-graph .cal-down-1 { fill: rgba(76, 175, 80, 0.32); }
+        .calendar-graph .cal-down-2 { fill: rgba(76, 175, 80, 0.52); }
+        .calendar-graph .cal-down-3 { fill: rgba(76, 175, 80, 0.74); }
+        .calendar-graph .cal-down-4 { fill: rgba(76, 175, 80, 0.96); }
         .calendar-graph-legend i.cal-empty { background: var(--border); }
-        .calendar-graph-legend i.cal-down-1 { background: rgba(59, 138, 138, 0.32); }
-        .calendar-graph-legend i.cal-down-2 { background: rgba(59, 138, 138, 0.52); }
-        .calendar-graph-legend i.cal-down-3 { background: rgba(59, 138, 138, 0.74); }
-        .calendar-graph-legend i.cal-down-4 { background: rgba(59, 138, 138, 0.96); }
+        .calendar-graph-legend i.cal-down-1 { background: rgba(76, 175, 80, 0.32); }
+        .calendar-graph-legend i.cal-down-2 { background: rgba(76, 175, 80, 0.52); }
+        .calendar-graph-legend i.cal-down-3 { background: rgba(76, 175, 80, 0.74); }
+        .calendar-graph-legend i.cal-down-4 { background: rgba(76, 175, 80, 0.96); }
         .calendar-graph-legend i.cal-up-1 { background: rgba(244, 67, 54, 0.32); }
         .calendar-graph-legend i.cal-up-2 { background: rgba(244, 67, 54, 0.5); }
         .calendar-graph-legend i.cal-up-3 { background: rgba(244, 67, 54, 0.7); }
@@ -1185,7 +1189,9 @@
                     const row = byDate[last];
                     const pct = Number.isFinite(row.pct) ? row.pct.toFixed(2) + '%' : '—';
                     meta.textContent = last + '  当日浮动盈亏 ' + yen(row.pnl) + '  ·  ' + pct;
+                    applySignColor(meta, row.pnl);
                 }
+                if (!last) applySignColor(meta, NaN);
             }
         }
 
@@ -1211,6 +1217,7 @@
                 tip.innerHTML = cell.dataset.date
                     + '<br>当日浮动盈亏 ' + yen(pnl)
                     + '<br>当日浮动盈亏% ' + pctText;
+                applySignColor(tip, pnl);
             };
             const placeTip = (cell, event) => {
                 clearActive();
@@ -1281,8 +1288,8 @@
                         const compareDi = cfg.compareIndex ?? 0;
                         const compareData = data.datasets[compareDi]?.data || [];
                         const compareMeta = chart.getDatasetMeta(compareDi);
-                        const above = cfg.above || 'rgba(59, 138, 138, 0.16)';
-                        const below = cfg.below || 'rgba(244, 67, 54, 0.22)';
+                        const above = cfg.above || 'rgba(244, 67, 54, 0.22)';
+                        const below = cfg.below || 'rgba(76, 175, 80, 0.16)';
                         const bottom = chartArea.bottom;
                         const points = meta.data;
                         ctx.save();
@@ -1334,6 +1341,24 @@
 
         function cssVar(name) {
             return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+        function signColor(value) {
+            const v = Number(value);
+            if (!Number.isFinite(v) || v === 0) return 'rgba(136, 150, 171, 0.75)';
+            return v > 0 ? 'rgba(244, 67, 54, 0.95)' : 'rgba(76, 175, 80, 0.95)';
+        }
+        function lineSignColor(v0, v1) {
+            const a = Number(v0);
+            const b = Number(v1);
+            const mid = (Number.isFinite(a) && Number.isFinite(b)) ? (a + b) / 2 : (Number.isFinite(a) ? a : b);
+            return signColor(mid);
+        }
+        function applySignColor(el, value) {
+            if (!el) return;
+            const v = Number(value);
+            el.style.color = '';
+            if (!Number.isFinite(v) || v === 0) return;
+            el.style.color = v > 0 ? (cssVar('--market-up') || '#f44336') : (cssVar('--market-down') || '#4caf50');
         }
         function registerCrosshair() {
             if (typeof Chart === 'undefined' || Chart.registry.plugins.get('crosshair')) return;
@@ -1518,8 +1543,8 @@
                 const pnl = mv - cost;
                 const pct = cost > 0 ? (pnl / cost) * 100 : NaN;
                 pnlText = '浮动盈亏 ' + yen(pnl) + (Number.isFinite(pct) ? '  ' + pct.toFixed(2) + '%' : '');
-                if (pnl > 0) fontColor = cssVar('--good') || '#4caf50';
-                else if (pnl < 0) fontColor = cssVar('--bad') || '#f44336';
+                if (pnl > 0) fontColor = cssVar('--market-up') || '#f44336';
+                else if (pnl < 0) fontColor = cssVar('--market-down') || '#4caf50';
             }
             base.push({
                 text: pnlText,
@@ -1574,7 +1599,13 @@
                         pointHoverRadius: kind === 'bar' ? 0 : 6,
                         borderWidth: kind === 'bar' ? 0 : (fs ? 2.5 : 2),
                         borderDash: ds.dash || [],
-                        originFillVs: ds.originFillVs || null
+                        originFillVs: ds.originFillVs || null,
+                        signColor: !!ds.signColor,
+                        segment: kind === 'line' && ds.signColor ? {
+                            borderColor: (ctx) => lineSignColor(ctx.p0.parsed.y, ctx.p1.parsed.y)
+                        } : undefined,
+                        pointBackgroundColor: kind === 'line' && ds.signColor ? (ctx) => signColor(ctx.parsed.y) : undefined,
+                        pointBorderColor: kind === 'line' && ds.signColor ? (ctx) => signColor(ctx.parsed.y) : undefined
                     }))
                 },
                 options: {
@@ -1678,11 +1709,15 @@
             const lastPct = lastFinite(values);
             const lastAmt = amounts ? lastFinite(amounts) : NaN;
             const meta = document.getElementById(metaId);
-            if (meta) meta.textContent = formatDailyPctAndAmt(lastPct, lastAmt);
+            if (meta) {
+                meta.textContent = formatDailyPctAndAmt(lastPct, lastAmt);
+                applySignColor(meta, lastPct);
+            }
             drawChart(canvasId, dates, [{
                 label: opts.barLabel || '当日涨幅',
                 values,
                 color: 'rgba(136, 150, 171, 0.75)',
+                signColor: true,
                 colors: values.map((v) => {
                     if (!Number.isFinite(v) || v === 0) return 'rgba(136, 150, 171, 0.75)';
                     return v > 0 ? 'rgba(244, 67, 54, 0.9)' : 'rgba(76, 175, 80, 0.9)';
@@ -1702,7 +1737,9 @@
             drawChart(canvasId, dates, [{
                 label: opts.label || '',
                 values,
-                color: opts.color
+                color: opts.color,
+                signColor: !!opts.signColor,
+                fill: opts.fill
             }], opts);
         }
 
@@ -1757,10 +1794,14 @@
             const pnls = rangeDates.map((d) => accountByDate[d]?.pnl);
             const pcts = rangeDates.map((d) => accountByDate[d]?.pnlPct);
             document.getElementById('meta-acct-total').textContent = yen(lastFinite(totals));
-            document.getElementById('meta-acct-pnl').textContent = yen(lastFinite(pnls));
+            const lastAcctPnl = lastFinite(pnls);
+            const acctPnlEl = document.getElementById('meta-acct-pnl');
+            acctPnlEl.textContent = yen(lastAcctPnl);
+            applySignColor(acctPnlEl, lastAcctPnl);
             const lastPct = lastFinite(pcts);
-            document.getElementById('meta-acct-pnl-pct').textContent =
-                Number.isFinite(lastPct) ? lastPct.toFixed(2) + '%' : '—';
+            const acctPctEl = document.getElementById('meta-acct-pnl-pct');
+            acctPctEl.textContent = Number.isFinite(lastPct) ? lastPct.toFixed(2) + '%' : '—';
+            applySignColor(acctPctEl, lastPct);
 
             const yenTick = (v) => formatGrouped(Number(v), 0);
             drawLine('chart-acct-total', totals, rangeDates, {
@@ -1770,11 +1811,15 @@
             });
             drawLine('chart-acct-pnl', pnls, rangeDates, {
                 color: 'rgba(244, 67, 54, 0.75)',
+                signColor: true,
+                fill: false,
                 tooltip: (y) => '浮动盈亏 ' + yen(y),
                 tick: yenTick
             });
             drawLine('chart-acct-pnl-pct', pcts, rangeDates, {
                 color: 'rgba(59, 138, 138, 0.95)',
+                signColor: true,
+                fill: false,
                 tooltip: (y) => Number.isFinite(y) ? '浮动盈亏% ' + y.toFixed(2) + '%' : '—',
                 tick: (v) => Number(v).toFixed(1) + '%'
             });
@@ -1788,26 +1833,39 @@
             const rangeTotals = intervalChange(rangeDates, (a) => a?.total);
             const rangePnls = intervalChange(rangeDates, (a) => a?.pnl);
             const rangePcts = intervalChange(rangeDates, (a) => a?.pnlPct);
-            document.getElementById('meta-range-total').textContent = yen(lastFinite(rangeTotals));
-            document.getElementById('meta-range-pnl').textContent = yen(lastFinite(rangePnls));
+            const lastRangeTotal = lastFinite(rangeTotals);
+            const rangeTotalEl = document.getElementById('meta-range-total');
+            rangeTotalEl.textContent = yen(lastRangeTotal);
+            applySignColor(rangeTotalEl, lastRangeTotal);
+            const lastRangePnl = lastFinite(rangePnls);
+            const rangePnlEl = document.getElementById('meta-range-pnl');
+            rangePnlEl.textContent = yen(lastRangePnl);
+            applySignColor(rangePnlEl, lastRangePnl);
             const lastRangePct = lastFinite(rangePcts);
-            document.getElementById('meta-range-pnl-pct').textContent =
-                Number.isFinite(lastRangePct) ? lastRangePct.toFixed(2) + '%' : '—';
+            const rangePctEl = document.getElementById('meta-range-pnl-pct');
+            rangePctEl.textContent = Number.isFinite(lastRangePct) ? lastRangePct.toFixed(2) + '%' : '—';
+            applySignColor(rangePctEl, lastRangePct);
 
             drawLine('chart-range-total', rangeTotals, rangeDates, {
                 color: 'rgba(201, 168, 76, 0.95)',
+                signColor: true,
+                fill: false,
                 tooltip: (y) => '区间变化 ' + yen(y),
                 tick: yenTick,
                 beginAtZero: true
             });
             drawLine('chart-range-pnl', rangePnls, rangeDates, {
                 color: 'rgba(244, 67, 54, 0.75)',
+                signColor: true,
+                fill: false,
                 tooltip: (y) => '区间变化 ' + yen(y),
                 tick: yenTick,
                 beginAtZero: true
             });
             drawLine('chart-range-pnl-pct', rangePcts, rangeDates, {
                 color: 'rgba(59, 138, 138, 0.95)',
+                signColor: true,
+                fill: false,
                 tooltip: (y) => Number.isFinite(y) ? '区间变化 ' + y.toFixed(2) + '%' : '—',
                 tick: (v) => Number(v).toFixed(1) + '%',
                 beginAtZero: true
@@ -1841,8 +1899,8 @@
                     fill: false,
                     originFillVs: {
                         compareIndex: 0,
-                        above: 'rgba(59, 138, 138, 0.16)',
-                        below: 'rgba(244, 67, 54, 0.22)'
+                        above: 'rgba(244, 67, 54, 0.22)',
+                        below: 'rgba(76, 175, 80, 0.16)'
                     }
                 },
                 { label: '总资金', values: totalFunds, color: 'rgba(33, 150, 243, 0.95)', fill: false }
@@ -1897,8 +1955,8 @@
                         fill: false,
                         originFillVs: {
                             compareIndex: 0,
-                            above: 'rgba(59, 138, 138, 0.16)',
-                            below: 'rgba(244, 67, 54, 0.22)'
+                            above: 'rgba(244, 67, 54, 0.22)',
+                            below: 'rgba(76, 175, 80, 0.16)'
                         }
                     }
                 ], {
