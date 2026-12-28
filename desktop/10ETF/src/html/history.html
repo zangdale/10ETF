@@ -1529,14 +1529,29 @@
             return (cur - prev) / Math.abs(prev) * 100;
         }
 
-        function drawDailyPct(canvasId, metaId, dates, values) {
-            const last = lastFinite(values);
+        function dailyReturnMvDelta(date) {
+            const idx = allDates.indexOf(date);
+            if (idx <= 0) return NaN;
+            const cur = accountByDate[date]?.mv;
+            const prev = accountByDate[allDates[idx - 1]]?.mv;
+            if (!Number.isFinite(cur) || !Number.isFinite(prev)) return NaN;
+            return cur - prev;
+        }
+
+        function formatDailyPctAndAmt(pct, amt) {
+            const pctStr = Number.isFinite(pct) ? ((pct > 0 ? '+' : '') + pct.toFixed(2) + '%') : '';
+            const amtStr = Number.isFinite(amt) ? yen(amt) : '';
+            if (pctStr && amtStr) return pctStr + '  ·  ' + amtStr;
+            if (pctStr) return pctStr;
+            if (amtStr) return amtStr;
+            return '—';
+        }
+
+        function drawDailyPct(canvasId, metaId, dates, values, amounts) {
+            const lastPct = lastFinite(values);
+            const lastAmt = amounts ? lastFinite(amounts) : NaN;
             const meta = document.getElementById(metaId);
-            if (meta) {
-                meta.textContent = Number.isFinite(last)
-                    ? (last > 0 ? '+' : '') + last.toFixed(2) + '%'
-                    : '—';
-            }
+            if (meta) meta.textContent = formatDailyPctAndAmt(lastPct, lastAmt);
             drawChart(canvasId, dates, [{
                 label: '当日涨幅',
                 values,
@@ -1547,7 +1562,11 @@
                 })
             }], {
                 type: 'bar',
-                tooltip: (y) => Number.isFinite(y) ? ((y > 0 ? '+' : '') + y.toFixed(2) + '%') : '—',
+                tooltip: (y, ctx) => {
+                    const i = ctx && ctx.dataIndex;
+                    const amt = amounts && Number.isInteger(i) ? amounts[i] : NaN;
+                    return formatDailyPctAndAmt(y, amt);
+                },
                 tick: (v) => Number(v).toFixed(1) + '%'
             });
         }
@@ -1633,7 +1652,8 @@
                 tick: (v) => Number(v).toFixed(1) + '%'
             });
             const dailyPcts = rangeDates.map((d) => dailyReturnPct(d));
-            drawDailyPct('chart-acct-daily-pct', 'meta-acct-daily-pct', rangeDates, dailyPcts);
+            const dailyMvDeltas = rangeDates.map((d) => dailyReturnMvDelta(d));
+            drawDailyPct('chart-acct-daily-pct', 'meta-acct-daily-pct', rangeDates, dailyPcts, dailyMvDeltas);
 
             const rangeTotals = intervalChange(rangeDates, (a) => a?.total);
             const rangePnls = intervalChange(rangeDates, (a) => a?.pnl);
@@ -1663,7 +1683,7 @@
                 beginAtZero: true
             });
 
-            drawDailyPct('chart-range-daily-pct', 'meta-range-daily-pct', rangeDates, dailyPcts);
+            drawDailyPct('chart-range-daily-pct', 'meta-range-daily-pct', rangeDates, dailyPcts, dailyMvDeltas);
 
             const dates = rangeDates;
 
