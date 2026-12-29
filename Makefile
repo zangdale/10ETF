@@ -1,4 +1,4 @@
-.PHONY: hold kline ics serve run data tray tray-build tray-rust tray-rust-build
+.PHONY: hold kline ics show serve run data tray tray-build tray-rust tray-rust-build
 
 PORT ?= 8080
 
@@ -24,6 +24,10 @@ hold:
 # 由 etf_hold/*.json 生成上涨（红）与下跌（绿）两份日历：/ics/up 、/ics/down
 ics:
 	python3 build_ics.py
+
+# 输出最近持仓日涨幅（格式同 ICS：账户今盈/总盈 + 分 ETF 日|总）
+show:
+	python3 show.py
 
 # 拉取 10 只 ETF 日 K（东财失败时改用腾讯），写入 kline/yyyy/code.json 与 kline/info.json；分红记在对应交易日的 dps
 # 默认增量；全量：make kline FULL=1

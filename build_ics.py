@@ -23,7 +23,9 @@ NAME_MAP = {
     "央企红利": "央企",
     "中证红利": "中证",
     "纳指ETF": "纳指",
+    "纳指指数": "纳指",
     "黄金ETF": "黄金",
+    "金ETF": "黄金",
     "标普ETF": "标普",
     "豆粕ETF": "豆粕",
     "短融ETF": "短融",
@@ -87,7 +89,7 @@ def fmt_money(v: float | None) -> str:
     if v is None or v != v:  # NaN
         return "—"
     sign = "+" if v > 0 else ""
-    return f"{sign}{v:,.2f}"
+    return f"{sign}{v:.2f}"
 
 
 def fmt_pct(v: float | None) -> str:
@@ -138,16 +140,19 @@ def ymd_to_date(s: str) -> date:
     return date(y, m, d)
 
 
-def build_event(
-    day: str,
+def format_day_report(
     cur: dict[str, Any],
     prev: dict[str, Any] | None,
-    now: datetime,
-) -> tuple[str, list[str]]:
+) -> tuple[float, str, list[str]]:
+    """返回 (当日盈亏, 标题摘要, 详情行)。格式与日历事件一致。"""
     a = account(cur)
     prev_a = account(prev) if prev else None
     day_pnl = a["pnl"] - prev_a["pnl"] if prev_a else float("nan")
-    day_pct = a["pct"] - prev_a["pct"] if prev_a and prev_a["pct"] == prev_a["pct"] and a["pct"] == a["pct"] else float("nan")
+    day_pct = (
+        a["pct"] - prev_a["pct"]
+        if prev_a and prev_a["pct"] == prev_a["pct"] and a["pct"] == a["pct"]
+        else float("nan")
+    )
 
     summary = (
         f"{fmt_money(day_pnl)}({fmt_pct(day_pct)})"
@@ -155,7 +160,7 @@ def build_event(
     )
 
     lines = [
-        f"【账户】",
+        "【账户】",
         f"今盈 {fmt_money(day_pnl)}({fmt_pct(day_pct)})",
         f"总盈 {fmt_money(a['pnl'])}({fmt_pct(a['pct'])})",
         f"总资产 {fmt_money(a['total'])}",
@@ -166,7 +171,10 @@ def build_event(
 
     cur_items = items_by_code(cur)
     prev_items = items_by_code(prev) if prev else {}
-    codes = sorted(cur_items.keys(), key=lambda c: (-float(cur_items[c].get("market_value") or 0), c))
+    codes = sorted(
+        cur_items.keys(),
+        key=lambda c: (-float(cur_items[c].get("market_value") or 0), c),
+    )
     for code in codes:
         it = cur_items[code]
         name = str(it.get("name") or code).strip() or code
@@ -183,8 +191,17 @@ def build_event(
         lines.append(
             f"{name} {fmt_pct(d_pct)}({fmt_money(d_pnl)})/{fmt_pct(pct)}({fmt_money(pnl)})"
         )
+    return day_pnl, summary, lines
 
-    desc = "\n".join(lines)
+
+def build_event(
+    day: str,
+    cur: dict[str, Any],
+    prev: dict[str, Any] | None,
+    now: datetime,
+) -> tuple[str, list[str]]:
+    day_pnl, summary, body = format_day_report(cur, prev)
+    desc = "\n".join(body)
     start = ymd_to_date(day)
     end = start + timedelta(days=1)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
