@@ -1,24 +1,12 @@
 {
-  "fetched_at": "2026-12-29T09:53:43",
+  "fetched_at": "2026-12-29T09:57:29",
   "date": "2026-12-29",
   "position": 0.0,
-  "total": 338933.33,
-  "float_profit": 7480.58,
-  "total_value": 265142.8,
+  "total": 338790.13,
+  "float_profit": 7337.38,
+  "total_value": 264999.6,
   "available": 51156.59,
   "items": [
-    {
-      "code": "515180",
-      "name": "中证红利",
-      "amount": 29100,
-      "available": 27100,
-      "cost": 1.326,
-      "cost_value": 38586.6,
-      "price": 1.386,
-      "market_value": 40332.6,
-      "pnl": 1746.0,
-      "pnl_pct": 4.52
-    },
     {
       "code": "561580",
       "name": "央企红利",
@@ -26,10 +14,22 @@
       "available": 47400,
       "cost": 1.232,
       "cost_value": 59628.8,
-      "price": 1.31,
-      "market_value": 63404.0,
-      "pnl": 3775.2,
-      "pnl_pct": 6.33
+      "price": 1.308,
+      "market_value": 63307.2,
+      "pnl": 3678.4,
+      "pnl_pct": 6.17
+    },
+    {
+      "code": "515180",
+      "name": "中证红利",
+      "amount": 29100,
+      "available": 27100,
+      "cost": 1.326,
+      "cost_value": 38586.6,
+      "price": 1.385,
+      "market_value": 40303.5,
+      "pnl": 1716.9,
+      "pnl_pct": 4.45
     },
     {
       "code": "159307",
@@ -38,10 +38,10 @@
       "available": 22500,
       "cost": 1.011,
       "cost_value": 22747.5,
-      "price": 1.072,
-      "market_value": 24120.0,
-      "pnl": 1372.5,
-      "pnl_pct": 6.03
+      "price": 1.071,
+      "market_value": 24097.5,
+      "pnl": 1350.0,
+      "pnl_pct": 5.93
     },
     {
       "code": "520870",
@@ -62,10 +62,10 @@
       "available": 2100,
       "cost": 9.897,
       "cost_value": 20783.7,
-      "price": 7.718,
-      "market_value": 16207.8,
-      "pnl": -4575.9,
-      "pnl_pct": -22.02
+      "price": 7.723,
+      "market_value": 16218.3,
+      "pnl": -4565.4,
+      "pnl_pct": -21.97
     },
     {
       "code": "511010",
@@ -74,10 +74,10 @@
       "available": 200,
       "cost": 137.304,
       "cost_value": 27460.8,
-      "price": 140.798,
-      "market_value": 28159.6,
-      "pnl": 698.8,
-      "pnl_pct": 2.54
+      "price": 140.799,
+      "market_value": 28159.8,
+      "pnl": 699.0,
+      "pnl_pct": 2.55
     },
     {
       "code": "511360",
@@ -86,9 +86,9 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.331,
-      "market_value": 45732.4,
-      "pnl": 670.8,
+      "price": 114.33,
+      "market_value": 45732.0,
+      "pnl": 670.4,
       "pnl_pct": 1.49
     },
     {
