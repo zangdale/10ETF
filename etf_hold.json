@@ -1,10 +1,10 @@
 {
-  "fetched_at": "2026-12-29T14:55:10",
+  "fetched_at": "2026-12-29T15:00:50",
   "date": "2026-12-29",
   "position": 0.0,
-  "total": 339327.39,
-  "float_profit": 7874.64,
-  "total_value": 283840.1,
+  "total": 339195.49,
+  "float_profit": 7742.74,
+  "total_value": 283708.2,
   "available": 55486.29,
   "items": [
     {
@@ -14,10 +14,34 @@
       "available": 47400,
       "cost": 1.233,
       "cost_value": 60910.2,
-      "price": 1.311,
-      "market_value": 64763.4,
-      "pnl": 3853.2,
-      "pnl_pct": 6.33
+      "price": 1.31,
+      "market_value": 64714.0,
+      "pnl": 3803.8,
+      "pnl_pct": 6.24
+    },
+    {
+      "code": "520870",
+      "name": "巴西ETF",
+      "amount": 19700,
+      "available": 19700,
+      "cost": 0.798,
+      "cost_value": 15720.6,
+      "price": 0.93,
+      "market_value": 18321.0,
+      "pnl": 2600.4,
+      "pnl_pct": 16.54
+    },
+    {
+      "code": "159985",
+      "name": "豆粕ETF",
+      "amount": 5500,
+      "available": 5500,
+      "cost": 2.026,
+      "cost_value": 11143.0,
+      "price": 2.151,
+      "market_value": 11830.5,
+      "pnl": 687.5,
+      "pnl_pct": 6.17
     },
     {
       "code": "515180",
@@ -30,30 +54,6 @@
       "market_value": 40449.0,
       "pnl": 1862.4,
       "pnl_pct": 4.83
-    },
-    {
-      "code": "159985",
-      "name": "豆粕ETF",
-      "amount": 5500,
-      "available": 5500,
-      "cost": 2.026,
-      "cost_value": 11143.0,
-      "price": 2.153,
-      "market_value": 11841.5,
-      "pnl": 698.5,
-      "pnl_pct": 6.27
-    },
-    {
-      "code": "520870",
-      "name": "巴西ETF",
-      "amount": 19700,
-      "available": 19700,
-      "cost": 0.798,
-      "cost_value": 15720.6,
-      "price": 0.933,
-      "market_value": 18380.1,
-      "pnl": 2659.5,
-      "pnl_pct": 16.92
     },
     {
       "code": "159307",
@@ -74,22 +74,10 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.334,
-      "market_value": 45733.6,
-      "pnl": 672.0,
+      "price": 114.335,
+      "market_value": 45734.0,
+      "pnl": 672.4,
       "pnl_pct": 1.49
-    },
-    {
-      "code": "511010",
-      "name": "国债ETF",
-      "amount": 300,
-      "available": 300,
-      "cost": 138.488,
-      "cost_value": 41546.4,
-      "price": 140.847,
-      "market_value": 42254.1,
-      "pnl": 707.7,
-      "pnl_pct": 1.7
     },
     {
       "code": "513650",
@@ -98,10 +86,22 @@
       "available": 4600,
       "cost": 2.061,
       "cost_value": 9480.6,
-      "price": 1.946,
-      "market_value": 8951.6,
-      "pnl": -529.0,
-      "pnl_pct": -5.58
+      "price": 1.944,
+      "market_value": 8942.4,
+      "pnl": -538.2,
+      "pnl_pct": -5.68
+    },
+    {
+      "code": "511010",
+      "name": "国债ETF",
+      "amount": 300,
+      "available": 300,
+      "cost": 138.488,
+      "cost_value": 41546.4,
+      "price": 140.844,
+      "market_value": 42253.2,
+      "pnl": 706.8,
+      "pnl_pct": 1.7
     },
     {
       "code": "518680",
@@ -110,10 +110,10 @@
       "available": 2200,
       "cost": 9.8,
       "cost_value": 21560.0,
-      "price": 7.744,
-      "market_value": 17036.8,
-      "pnl": -4523.2,
-      "pnl_pct": -20.98
+      "price": 7.741,
+      "market_value": 17030.2,
+      "pnl": -4529.8,
+      "pnl_pct": -21.01
     },
     {
       "code": "513870",
@@ -122,10 +122,10 @@
       "available": 3900,
       "cost": 1.811,
       "cost_value": 7062.9,
-      "price": 2.075,
-      "market_value": 8092.5,
-      "pnl": 1029.6,
-      "pnl_pct": 14.58
+      "price": 2.076,
+      "market_value": 8096.4,
+      "pnl": 1033.5,
+      "pnl_pct": 14.63
     }
   ]
 }
