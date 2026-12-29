@@ -1,11 +1,11 @@
 {
-  "fetched_at": "2026-12-29T14:54:24",
+  "fetched_at": "2026-12-29T14:55:10",
   "date": "2026-12-29",
   "position": 0.0,
-  "total": 339319.19,
-  "float_profit": 7899.74,
-  "total_value": 283831.9,
-  "available": 34993.55,
+  "total": 339327.39,
+  "float_profit": 7874.64,
+  "total_value": 283840.1,
+  "available": 55486.29,
   "items": [
     {
       "code": "561580",
@@ -56,6 +56,18 @@
       "pnl_pct": 16.92
     },
     {
+      "code": "159307",
+      "name": "100红利",
+      "amount": 24500,
+      "available": 22500,
+      "cost": 1.015,
+      "cost_value": 24867.5,
+      "price": 1.075,
+      "market_value": 26337.5,
+      "pnl": 1470.0,
+      "pnl_pct": 5.91
+    },
+    {
       "code": "511360",
       "name": "短融ETF",
       "amount": 400,
@@ -74,22 +86,10 @@
       "available": 300,
       "cost": 138.488,
       "cost_value": 41546.4,
-      "price": 140.849,
-      "market_value": 42254.7,
-      "pnl": 708.3,
+      "price": 140.847,
+      "market_value": 42254.1,
+      "pnl": 707.7,
       "pnl_pct": 1.7
-    },
-    {
-      "code": "159307",
-      "name": "100红利",
-      "amount": 24500,
-      "available": 22500,
-      "cost": 1.015,
-      "cost_value": 24867.5,
-      "price": 1.076,
-      "market_value": 26362.0,
-      "pnl": 1494.5,
-      "pnl_pct": 6.01
     },
     {
       "code": "513650",
