@@ -1,10 +1,10 @@
 {
-  "fetched_at": "2026-12-30T09:29:20",
+  "fetched_at": "2026-12-30T09:42:19",
   "date": "2026-12-30",
   "position": 0.0,
-  "total": 339023.65,
-  "float_profit": 7568.6,
-  "total_value": 284293.5,
+  "total": 340029.45,
+  "float_profit": 8520.8,
+  "total_value": 285299.3,
   "available": 41223.29,
   "items": [
     {
@@ -14,22 +14,10 @@
       "available": 2300,
       "cost": 9.704,
       "cost_value": 22319.2,
-      "price": 7.594,
-      "market_value": 17466.2,
-      "pnl": -4853.0,
-      "pnl_pct": -21.74
-    },
-    {
-      "code": "515180",
-      "name": "中证红利",
-      "amount": 29100,
-      "available": 29100,
-      "cost": 1.326,
-      "cost_value": 38586.6,
-      "price": 1.388,
-      "market_value": 40390.8,
-      "pnl": 1804.2,
-      "pnl_pct": 4.68
+      "price": 7.607,
+      "market_value": 17496.1,
+      "pnl": -4823.1,
+      "pnl_pct": -21.61
     },
     {
       "code": "513650",
@@ -38,10 +26,10 @@
       "available": 4600,
       "cost": 2.061,
       "cost_value": 9480.6,
-      "price": 1.934,
-      "market_value": 8896.4,
-      "pnl": -584.2,
-      "pnl_pct": -6.16
+      "price": 1.93,
+      "market_value": 8878.0,
+      "pnl": -602.6,
+      "pnl_pct": -6.36
     },
     {
       "code": "511010",
@@ -50,22 +38,10 @@
       "available": 300,
       "cost": 138.488,
       "cost_value": 41546.4,
-      "price": 140.839,
-      "market_value": 42251.7,
-      "pnl": 705.3,
+      "price": 140.842,
+      "market_value": 42252.6,
+      "pnl": 706.2,
       "pnl_pct": 1.7
-    },
-    {
-      "code": "159307",
-      "name": "100红利",
-      "amount": 24500,
-      "available": 24500,
-      "cost": 1.015,
-      "cost_value": 24867.5,
-      "price": 1.075,
-      "market_value": 26337.5,
-      "pnl": 1470.0,
-      "pnl_pct": 5.91
     },
     {
       "code": "511360",
@@ -74,9 +50,9 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.345,
-      "market_value": 45738.0,
-      "pnl": 676.4,
+      "price": 114.343,
+      "market_value": 45737.2,
+      "pnl": 675.6,
       "pnl_pct": 1.5
     },
     {
@@ -86,22 +62,22 @@
       "available": 5500,
       "cost": 2.026,
       "cost_value": 11143.0,
-      "price": 2.159,
-      "market_value": 11874.5,
-      "pnl": 731.5,
-      "pnl_pct": 6.56
+      "price": 2.163,
+      "market_value": 11896.5,
+      "pnl": 753.5,
+      "pnl_pct": 6.76
     },
     {
-      "code": "561580",
-      "name": "央企红利",
-      "amount": 49400,
-      "available": 49400,
-      "cost": 1.233,
-      "cost_value": 60910.2,
-      "price": 1.311,
-      "market_value": 64763.4,
-      "pnl": 3853.2,
-      "pnl_pct": 6.33
+      "code": "515180",
+      "name": "中证红利",
+      "amount": 29100,
+      "available": 29100,
+      "cost": 1.326,
+      "cost_value": 38586.6,
+      "price": 1.395,
+      "market_value": 40594.5,
+      "pnl": 2007.9,
+      "pnl_pct": 5.2
     },
     {
       "code": "520870",
@@ -114,6 +90,30 @@
       "market_value": 18478.6,
       "pnl": 2758.0,
       "pnl_pct": 17.54
+    },
+    {
+      "code": "159307",
+      "name": "100红利",
+      "amount": 24500,
+      "available": 24500,
+      "cost": 1.015,
+      "cost_value": 24867.5,
+      "price": 1.082,
+      "market_value": 26509.0,
+      "pnl": 1641.5,
+      "pnl_pct": 6.6
+    },
+    {
+      "code": "561580",
+      "name": "央企红利",
+      "amount": 49400,
+      "available": 49400,
+      "cost": 1.233,
+      "cost_value": 60910.2,
+      "price": 1.322,
+      "market_value": 65306.8,
+      "pnl": 4396.6,
+      "pnl_pct": 7.22
     },
     {
       "code": "513870",
