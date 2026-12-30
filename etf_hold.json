@@ -1,10 +1,10 @@
 {
-  "fetched_at": "2026-12-30T10:01:41",
+  "fetched_at": "2026-12-30T10:38:53",
   "date": "2026-12-30",
   "position": 0.0,
-  "total": 340005.35,
-  "float_profit": 8550.3,
-  "total_value": 285275.2,
+  "total": 340221.25,
+  "float_profit": 8766.5,
+  "total_value": 285491.1,
   "available": 41223.29,
   "items": [
     {
@@ -14,10 +14,10 @@
       "available": 49400,
       "cost": 1.233,
       "cost_value": 60910.2,
-      "price": 1.324,
-      "market_value": 65405.6,
-      "pnl": 4495.4,
-      "pnl_pct": 7.38
+      "price": 1.327,
+      "market_value": 65553.8,
+      "pnl": 4643.6,
+      "pnl_pct": 7.62
     },
     {
       "code": "515180",
@@ -26,10 +26,10 @@
       "available": 29100,
       "cost": 1.326,
       "cost_value": 38586.6,
-      "price": 1.395,
-      "market_value": 40594.5,
-      "pnl": 2007.9,
-      "pnl_pct": 5.2
+      "price": 1.397,
+      "market_value": 40652.7,
+      "pnl": 2066.1,
+      "pnl_pct": 5.35
     },
     {
       "code": "159307",
@@ -38,10 +38,10 @@
       "available": 24500,
       "cost": 1.015,
       "cost_value": 24867.5,
-      "price": 1.082,
-      "market_value": 26509.0,
-      "pnl": 1641.5,
-      "pnl_pct": 6.6
+      "price": 1.084,
+      "market_value": 26558.0,
+      "pnl": 1690.5,
+      "pnl_pct": 6.8
     },
     {
       "code": "513870",
@@ -50,10 +50,10 @@
       "available": 3900,
       "cost": 1.811,
       "cost_value": 7062.9,
-      "price": 2.076,
-      "market_value": 8096.4,
-      "pnl": 1033.5,
-      "pnl_pct": 14.63
+      "price": 2.064,
+      "market_value": 8049.6,
+      "pnl": 986.7,
+      "pnl_pct": 13.97
     },
     {
       "code": "513650",
@@ -62,10 +62,10 @@
       "available": 4600,
       "cost": 2.061,
       "cost_value": 9480.6,
-      "price": 1.93,
-      "market_value": 8878.0,
-      "pnl": -602.6,
-      "pnl_pct": -6.36
+      "price": 1.925,
+      "market_value": 8855.0,
+      "pnl": -625.6,
+      "pnl_pct": -6.6
     },
     {
       "code": "520870",
@@ -86,10 +86,10 @@
       "available": 5500,
       "cost": 2.026,
       "cost_value": 11143.0,
-      "price": 2.155,
-      "market_value": 11852.5,
-      "pnl": 709.5,
-      "pnl_pct": 6.37
+      "price": 2.159,
+      "market_value": 11874.5,
+      "pnl": 731.5,
+      "pnl_pct": 6.56
     },
     {
       "code": "518680",
@@ -98,10 +98,10 @@
       "available": 2300,
       "cost": 9.704,
       "cost_value": 22319.2,
-      "price": 7.6,
-      "market_value": 17480.0,
-      "pnl": -4839.2,
-      "pnl_pct": -21.68
+      "price": 7.601,
+      "market_value": 17482.3,
+      "pnl": -4836.9,
+      "pnl_pct": -21.67
     },
     {
       "code": "511010",
@@ -110,10 +110,10 @@
       "available": 300,
       "cost": 138.488,
       "cost_value": 41546.4,
-      "price": 140.877,
-      "market_value": 42263.1,
-      "pnl": 716.7,
-      "pnl_pct": 1.73
+      "price": 140.899,
+      "market_value": 42269.7,
+      "pnl": 723.3,
+      "pnl_pct": 1.74
     },
     {
       "code": "511360",
@@ -122,9 +122,9 @@
       "available": 400,
       "cost": 112.654,
       "cost_value": 45061.6,
-      "price": 114.343,
-      "market_value": 45737.2,
-      "pnl": 675.6,
+      "price": 114.344,
+      "market_value": 45737.6,
+      "pnl": 676.0,
       "pnl_pct": 1.5
     }
   ]
