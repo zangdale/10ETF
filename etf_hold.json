@@ -1,23 +1,23 @@
 {
-  "fetched_at": "2026-12-30T15:12:37",
-  "date": "2026-12-30",
+  "fetched_at": "2026-12-31T09:14:44",
+  "date": "2026-12-31",
   "position": 0.0,
-  "total": 0.0,
-  "float_profit": 0.0,
-  "total_value": 0.0,
-  "available": 0.0,
+  "total": 341051.54,
+  "float_profit": -3948.53,
+  "total_value": 286312.3,
+  "available": 43743.46,
   "items": [
     {
       "code": "561580",
       "name": "央企红利",
       "amount": 49400,
       "available": 49400,
-      "cost": 1.233,
-      "cost_value": 60910.2,
+      "cost": 1.294,
+      "cost_value": 63923.6,
       "price": 1.335,
       "market_value": 65949.0,
-      "pnl": 5038.8,
-      "pnl_pct": 8.27
+      "pnl": 2025.4,
+      "pnl_pct": 3.17
     },
     {
       "code": "515180",
@@ -72,12 +72,12 @@
       "name": "巴西ETF",
       "amount": 19700,
       "available": 19700,
-      "cost": 0.798,
-      "cost_value": 15720.6,
+      "cost": 0.89,
+      "cost_value": 17533.0,
       "price": 0.941,
       "market_value": 18537.7,
-      "pnl": 2817.1,
-      "pnl_pct": 17.92
+      "pnl": 1004.7,
+      "pnl_pct": 5.73
     },
     {
       "code": "159985",
@@ -96,24 +96,24 @@
       "name": "金ETF",
       "amount": 2300,
       "available": 2300,
-      "cost": 9.704,
-      "cost_value": 22319.2,
+      "cost": 13.497,
+      "cost_value": 31043.1,
       "price": 7.625,
       "market_value": 17537.5,
-      "pnl": -4781.7,
-      "pnl_pct": -21.42
+      "pnl": -13505.6,
+      "pnl_pct": -43.51
     },
     {
       "code": "511010",
       "name": "国债ETF",
       "amount": 300,
       "available": 300,
-      "cost": 138.488,
-      "cost_value": 41546.4,
+      "cost": 138.489,
+      "cost_value": 41546.7,
       "price": 140.905,
       "market_value": 42271.5,
-      "pnl": 725.1,
-      "pnl_pct": 1.75
+      "pnl": 724.8,
+      "pnl_pct": 1.74
     },
     {
       "code": "511360",
